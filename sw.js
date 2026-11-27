@@ -1,4 +1,4 @@
-const CACHE_NAME = 'transporte-v27';
+const CACHE_NAME = 'transporte-v28';
 const urlsToCache = [
   './',
   './index.html',
@@ -29,17 +29,34 @@ self.addEventListener('activate', event => {
   );
 });
 
-// Interceptación de peticiones para funcionamiento offline
+// Interceptación de peticiones: red primero en navegación, caché con respaldo para recursos
 self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET') return;
+
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request)
+        .then(fetchResponse => {
+          const copia = fetchResponse.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put('./index.html', copia));
+          return fetchResponse;
+        })
+        .catch(() => caches.match('./index.html'))
+    );
+    return;
+  }
+
   event.respondWith(
-    caches.match(event.request).then(response => {
-      return response || fetch(event.request).then(fetchResponse => {
-        return fetchResponse;
-      }).catch(() => {
-        if (event.request.mode === 'navigate') {
-          return caches.match('./index.html');
+    caches.match(event.request).then(cachedResponse => {
+      if (cachedResponse) return cachedResponse;
+
+      return fetch(event.request).then(fetchResponse => {
+        if (fetchResponse && fetchResponse.status === 200) {
+          const copia = fetchResponse.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(event.request, copia));
         }
-      });
+        return fetchResponse;
+      }).catch(() => cachedResponse);
     })
   );
 });
