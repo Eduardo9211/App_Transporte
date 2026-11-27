@@ -3,477 +3,264 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Control de Transporte y Flotas</title>
+    <title>Control de Transporte — Estimación y Viajes IAVE</title>
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#1e3c72">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <style>
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f4f6f9; margin: 0; padding: 15px; }
-        .card { background: white; padding: 15px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); margin-bottom: 15px; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f4f6f9; margin: 0; padding: 14px; color: #222; }
+        .card { background: white; padding: 15px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.08); margin-bottom: 14px; }
         h2, h3 { color: #1e3c72; margin-top: 0; }
-        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
-        label { font-size: 12px; font-weight: bold; color: #555; }
-        input, select { width: 100%; padding: 8px; margin-top: 3px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
-        button { background: #1e3c72; color: white; border: none; padding: 12px; border-radius: 4px; width: 100%; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+        label { font-size: 12px; font-weight: bold; color: #444; display: block; }
+        input, select { width: 100%; padding: 8px; margin-top: 4px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-size: 13px; }
+        button { background: #1e3c72; color: white; border: none; padding: 10px 12px; border-radius: 4px; width: 100%; font-weight: bold; cursor: pointer; margin-top: 10px; font-size: 13px; }
         button:hover { background: #162a50; }
-        .status { padding: 8px; text-align: center; font-weight: bold; border-radius: 4px; margin-bottom: 10px; }
-        .online { background: #d4edda; color: #155724; }
-        
-        .tabs { display: flex; background: #1e3c72; border-radius: 6px; overflow: hidden; margin-bottom: 15px; flex-wrap: wrap; }
-        .tab-btn { flex: 1; min-width: 80px; padding: 10px; background: none; border: none; color: white; font-weight: bold; cursor: pointer; text-align: center; margin: 0; font-size: 11px; }
+        .btn-sm { width: auto; padding: 5px 9px; font-size: 11px; margin: 2px; display: inline-block; }
+        .btn-green { background: #27ae60; }
+        .btn-green:hover { background: #1e8449; }
+        .btn-red { background: #e74c3c; }
+        .btn-red:hover { background: #c0392b; }
+        .btn-teal { background: #16a085; }
+        .btn-teal:hover { background: #117864; }
+
+        .tabs { display: flex; background: #1e3c72; border-radius: 6px; overflow: hidden; margin-bottom: 14px; flex-wrap: wrap; }
+        .tab-btn { flex: 1; min-width: 90px; padding: 10px; background: none; border: none; color: white; font-weight: bold; cursor: pointer; text-align: center; margin: 0; font-size: 12px; border-radius: 0; }
         .tab-btn.active { background: #162a50; border-bottom: 4px solid #f1c40f; }
         .tab-content { display: none; }
         .tab-content.active { display: block; }
-        
-        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 11px; }
-        th, td { border: 1px solid #ddd; padding: 6px; text-align: left; }
-        th { background: #1e3c72; color: white; cursor: pointer; user-select: none; }
-        th:hover { background: #162a50; }
-        .btn-action { padding: 4px 8px; font-size: 11px; margin: 2px; width: auto; display: inline-block; }
-        .btn-delete { background: #e74c3c; }
 
-        .chart-container { position: relative; height: 260px; width: 100%; margin-top: 15px; }
-        .resumen-iave { background: #eef2f7; border-left: 5px solid #27ae60; padding: 12px; border-radius: 4px; margin-top: 15px; }
-        .resumen-fuel { background: #fef9e7; border-left: 5px solid #f39c12; padding: 12px; border-radius: 4px; margin-top: 15px; }
-        #reporte-pdf-area { background: white; padding: 20px; display: none; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12px; }
+        th, td { border: 1px solid #ddd; padding: 7px; text-align: left; }
+        th { background: #1e3c72; color: white; }
 
-        .kpi-box { background: #ffffff; border: 1px solid #dcdfe6; padding: 10px; border-radius: 6px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
-        .kpi-title { font-size: 10px; color: #7f8c8d; font-weight: bold; text-transform: uppercase; }
-        .kpi-value { font-size: 15px; color: #1e3c72; font-weight: bold; margin-top: 4px; }
-
-        .badge-ida { background: #d6eaf8; color: #1b4f72; padding: 2px 6px; border-radius: 4px; font-weight: bold; font-size: 10px; }
-        .badge-vuelta { background: #fdebd0; color: #7e5109; padding: 2px 6px; border-radius: 4px; font-weight: bold; font-size: 10px; }
-        .badge-redondo { background: #d5f5e3; color: #145a32; padding: 2px 6px; border-radius: 4px; font-weight: bold; font-size: 10px; }
-        .badge-corredor { background: #ebdef0; color: #4a235a; padding: 2px 6px; border-radius: 4px; font-weight: bold; font-size: 10px; }
-        .saldo-pos { color: #1e8449; font-weight: bold; }
-        .saldo-neg { color: #c0392b; font-weight: bold; }
-        .casetas-list { font-size: 10px; color: #444; max-width: 260px; line-height: 1.3; }
+        .estimado-box { background: #eafaf1; border: 1px solid #2ecc71; border-left: 5px solid #27ae60; padding: 12px; border-radius: 6px; margin-top: 12px; display: none; }
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 10px; }
+        .kpi { background: #fff; border: 1px solid #d5dbdb; border-radius: 6px; padding: 10px; text-align: center; }
+        .kpi .lbl { font-size: 11px; color: #666; font-weight: bold; }
+        .kpi .val { font-size: 16px; font-weight: bold; color: #1e3c72; margin-top: 4px; }
+        .pill { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: bold; }
+        .pill-ida { background: #d6eaf8; color: #1b4f72; }
+        .pill-vuelta { background: #fdebd0; color: #7e5109; }
+        .pos { color: #1e8449; font-weight: bold; }
+        .neg { color: #c0392b; font-weight: bold; }
+        .muted { color: #666; font-size: 12px; }
     </style>
 </head>
 <body>
 
-    <div id="status-bar" class="status online">🟢 Modo Offline Activo (Compatible PC y Celular)</div>
-
-    <datalist id="lista-operadores-combustible"></datalist>
-    <datalist id="lista-operadores-iave"></datalist>
-    <datalist id="lista-operadores-todos"></datalist>
+    <datalist id="lista-operadores"></datalist>
+    <datalist id="lista-rutas-origen"></datalist>
+    <datalist id="lista-rutas-destino"></datalist>
 
     <div class="tabs">
-        <button class="tab-btn active" onclick="cambiarPestaña(event, 'tab-combustible')">⛽ Combustible</button>
-        <button class="tab-btn" onclick="cambiarPestaña(event, 'tab-iave')">💳 Casetas e IAVE</button>
-        <button class="tab-btn" onclick="cambiarPestaña(event, 'tab-viajes-iave')">🛣️ Viajes IAVE</button>
-        <button class="tab-btn" onclick="cambiarPestaña(event, 'tab-excel')">📁 Carga Masiva</button>
+        <button class="tab-btn active" onclick="cambiarPestaña(event, 'tab-viajes')">🛣️ Viajes y Estimación</button>
+        <button class="tab-btn" onclick="cambiarPestaña(event, 'tab-combustible')">⛽ Combustible</button>
+        <button class="tab-btn" onclick="cambiarPestaña(event, 'tab-excel')">📁 Excel / Historial</button>
         <button class="tab-btn" onclick="cambiarPestaña(event, 'tab-operadores')">👥 Operadores</button>
-        <button class="tab-btn" onclick="cambiarPestaña(event, 'tab-comparativa')">📈 Gráficas y KPIs</button>
-        <button class="tab-btn" onclick="cambiarPestaña(event, 'tab-historial')">📊 Historial y PDF</button>
     </div>
 
-    <!-- PESTAÑA 1: COMBUSTIBLE (SIN MODIFICACIONES EN SU LÓGICA) -->
-    <div id="tab-combustible" class="tab-content active">
-        <div class="card" style="background: #fef9e7; border: 1px solid #f9e79f;">
-            <h2>🔮 Estimador Pré-Ruta: Combustible</h2>
+    <div id="tab-viajes" class="tab-content active">
+
+        <div class="card" style="border-top: 4px solid #27ae60;">
+            <h2>💵 1. Estimar Gasto del Viaje (Dinero Aproximado)</h2>
+            <p class="muted">Consulta el historial de un operador y/o ruta (<b>Origen → Destino</b>) para calcular cuánto darle estimado antes de salir.</p>
             <div class="grid">
-                <div><label>Operador</label><input type="text" id="est_fuel_op" list="lista-operadores-combustible"></div>
-                <div><label>Origen</label><input type="text" id="est_fuel_origen" placeholder="Tepotzotlán"></div>
-                <div><label>Destino</label><input type="text" id="est_fuel_destino" placeholder="Guanajuato"></div>
-                <div><label>Mes</label><input type="month" id="est_fuel_mes"></div>
-                <div><label>Precio Diésel ($)</label><input type="number" step="0.1" id="est_fuel_precio" value="24.50"></div>
+                <div>
+                    <label>Operador (Opcional)</label>
+                    <input type="text" id="est_op" list="lista-operadores" placeholder="Ej. Gallo, Ruben, Alvaro">
+                </div>
+                <div>
+                    <label>Origen</label>
+                    <input type="text" id="est_origen" list="lista-rutas-origen" placeholder="Ej. Pachuca, Tepotzotlán">
+                </div>
+                <div>
+                    <label>Destino</label>
+                    <input type="text" id="est_destino" list="lista-rutas-destino" placeholder="Ej. Chapala, León, Querétaro">
+                </div>
+                <div>
+                    <label>Tipo de Viaje</label>
+                    <select id="est_tipo">
+                        <option value="IDA">Solo IDA</option>
+                        <option value="VUELTA">Solo VUELTA</option>
+                        <option value="REDONDO">IDA + VUELTA (Redondo)</option>
+                    </select>
+                </div>
             </div>
-            <button type="button" style="background: #f39c12;" onclick="estimarRutaCombustible()">🔮 Estimar Gasto</button>
-            <div id="resultado-estimador-fuel" class="resumen-fuel" style="display: none;">
-                <h4>Ruta: <span id="res_est_fuel_ruta">-</span></h4>
-                <p style="margin: 3px 0;"><strong>Consumo Promedio:</strong> <span id="res_est_fuel_litros" style="color:#d35400; font-weight: bold;">0 L</span></p>
-                <p style="margin: 3px 0;"><strong>Costo Aprox:</strong> <span id="res_est_fuel_costo" style="color: #27ae60; font-weight: bold;">$0.00 MXN</span></p>
+            <button type="button" class="btn-green" onclick="estimarGastoViaje()">🔮 Calcular Dinero Estimado</button>
+
+            <div id="box-estimacion" class="estimado-box">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                    <h3 style="margin:0; color:#145a32;">Resultado Estimado: <span id="est_titulo_ruta">-</span></h3>
+                    <span id="est_muestras" class="muted">0 viajes base</span>
+                </div>
+                <div class="kpi-grid">
+                    <div class="kpi">
+                        <div class="lbl">Promedio Histórico</div>
+                        <div class="val" id="est_prom" style="color:#1e8449;">$0.00</div>
+                    </div>
+                    <div class="kpi">
+                        <div class="lbl">Mínimo – Máximo</div>
+                        <div class="val" id="est_rango" style="font-size:13px;">$0.00 – $0.00</div>
+                    </div>
+                    <div class="kpi">
+                        <div class="lbl">Sugerido a Entregar (+10%)</div>
+                        <div class="val" id="est_sugerido" style="color:#1e3c72;">$0.00</div>
+                    </div>
+                </div>
+                <div id="est_casetas_ref" class="muted" style="margin-top:8px;"></div>
             </div>
         </div>
 
-        <div class="card" style="background: #ffffff; border: 1px solid #ddd;">
-            <h2>🧮 Cierre Mensual Combustible</h2>
+        <div class="card" style="border-top: 4px solid #1e3c72;">
+            <h2>🚚 2. Registrar Viaje de Principio a Fin</h2>
+            <p class="muted">Registra quién sale, de dónde a dónde va, qué tipo de viaje es y con cuánto saldo/recarga inicia para llevar el control exacto.</p>
             <div class="grid">
-                <div><label>Operador</label><input type="text" id="cierre_fuel_operador" list="lista-operadores-combustible"></div>
-                <div><label>Mes / Año</label><input type="month" id="cierre_fuel_mes"></div>
+                <div>
+                    <label>Operador *</label>
+                    <input type="text" id="via_op" list="lista-operadores" onchange="autocompletarOperadorViaje()" placeholder="Nombre del operador">
+                </div>
+                <div>
+                    <label>TAG IAVE</label>
+                    <input type="text" id="via_tag" placeholder="Ej. CPFI11489490">
+                </div>
+                <div>
+                    <label>Origen *</label>
+                    <input type="text" id="via_origen" list="lista-rutas-origen" placeholder="Ej. Pachuca / Tepotzotlán">
+                </div>
+                <div>
+                    <label>Destino *</label>
+                    <input type="text" id="via_destino" list="lista-rutas-destino" placeholder="Ej. Chapala / León">
+                </div>
+                <div>
+                    <label>Tipo</label>
+                    <select id="via_tipo">
+                        <option value="IDA">IDA</option>
+                        <option value="VUELTA">VUELTA</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Fecha / Hora Inicio</label>
+                    <input type="datetime-local" id="via_fecha">
+                </div>
+                <div>
+                    <label>Saldo Inicial / Recarga ($)</label>
+                    <input type="number" step="0.01" id="via_saldo_ini" value="0">
+                </div>
             </div>
-            <button type="button" style="background: #1e3c72;" onclick="calcularCierreMensualCombustible()">📅 Generar Cierre</button>
-            <div id="resultado-cierre-fuel" class="resumen-fuel" style="display: none;">
-                <h4>Resumen Mensual:</h4>
-                <p style="margin: 3px 0;"><strong>Km:</strong> <span id="res_fuel_km">0</span> | <strong>Litros:</strong> <span id="res_fuel_litros">0</span> | <strong>Rendimiento:</strong> <span id="res_fuel_rend" style="color: #d35400; font-weight: bold;">0 Km/L</span></p>
-                <button type="button" style="background: #e67e22; margin-top: 5px;" onclick="generarPDFResumenFuel()">📄 Descargar PDF Combustible</button>
-            </div>
+            <button type="button" onclick="crearViaje()">➕ Iniciar y Guardar Viaje</button>
         </div>
 
+        <div class="card" style="border-top: 4px solid #16a085;">
+            <h2>💳 3. Agregar Caseta o Recarga a un Viaje</h2>
+            <p class="muted">Selecciona un viaje registrado para sumar casetas o recargas de saldo y ver cómo queda su gasto y saldo al instante.</p>
+            <div class="grid">
+                <div style="grid-column: span 2;">
+                    <label>Viaje *</label>
+                    <select id="cas_viaje_id"></select>
+                </div>
+                <div>
+                    <label>Movimiento</label>
+                    <select id="cas_mov_tipo" onchange="toggleCamposCaseta()">
+                        <option value="caseta">Caseta ($)</option>
+                        <option value="recarga">Recarga TAG ($)</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Fecha / Hora</label>
+                    <input type="datetime-local" id="cas_fecha">
+                </div>
+            </div>
+            <div class="grid" style="margin-top:8px;">
+                <div id="div_cas_nombre">
+                    <label>Caseta / Plaza de Cobro *</label>
+                    <input type="text" id="cas_nombre" placeholder="Ej. Tepotzotlán, Palmillas">
+                </div>
+                <div>
+                    <label>Monto ($) *</label>
+                    <input type="number" step="0.01" id="cas_monto" placeholder="0.00">
+                </div>
+            </div>
+            <button type="button" class="btn-teal" onclick="agregarMovimientoAViaje()">💾 Guardar Movimiento en el Viaje</button>
+        </div>
+
+        <div class="card" id="area-pdf-viajes">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <h2 style="margin:0;">📋 Historial de Viajes Registrados</h2>
+                <button type="button" class="btn-sm btn-green" onclick="exportarPDFViajes()">📄 Descargar PDF</button>
+            </div>
+            <div class="grid" style="margin-top:8px;">
+                <div>
+                    <label>Filtrar por Operador</label>
+                    <input type="text" id="filt_via_op" list="lista-operadores" placeholder="Todos" oninput="renderizarViajes()">
+                </div>
+                <div>
+                    <label>Filtrar por Destino</label>
+                    <input type="text" id="filt_via_dest" list="lista-rutas-destino" placeholder="Todos" oninput="renderizarViajes()">
+                </div>
+            </div>
+            <div style="overflow-x:auto;">
+                <table id="tabla-viajes">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Operador</th>
+                            <th>Ruta (Origen → Destino)</th>
+                            <th>Tipo</th>
+                            <th>Inicio</th>
+                            <th>Saldo Ini.</th>
+                            <th>Recargas</th>
+                            <th>Gasto Casetas</th>
+                            <th>Saldo Final</th>
+                            <th>Casetas / Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="tab-combustible" class="tab-content">
         <div class="card">
-            <h2>Control Diario de Combustible</h2>
+            <h2>⛽ Control Diario de Combustible</h2>
             <form id="fuelForm">
-                <input type="hidden" id="edit_index_combustible" value="-1">
                 <div class="grid">
-                    <div><label>Fecha</label><input type="date" id="f_fecha" onchange="calcularNumeroViajeAuto()"></div>
-                    <div><label>Operador</label><input type="text" id="f_operador" list="lista-operadores-combustible" oninput="calcularNumeroViajeAuto()"></div>
-                    <div><label>N° Reg</label><input type="number" id="f_viaje" value="1" readonly style="background-color: #e9ecef;"></div>
+                    <div><label>Fecha</label><input type="date" id="f_fecha"></div>
+                    <div><label>Operador</label><input type="text" id="f_operador" list="lista-operadores"></div>
                     <div><label>Origen</label><input type="text" id="f_origen"></div>
                     <div><label>Destino</label><input type="text" id="f_destino"></div>
-                    <div><label>Km</label><input type="number" step="0.1" id="f_km" onchange="calcCombustible()"></div>
+                    <div><label>Km Recorridos</label><input type="number" step="0.1" id="f_km" onchange="calcCombustible()"></div>
                 </div>
-                <h3>Tanques</h3>
+                <h3 style="margin-top:12px;">Tanques (Litros)</h3>
                 <div class="grid">
                     <div><label>T1 Inicio</label><input type="number" step="0.1" id="t1_i" onchange="calcCombustible()"></div>
                     <div><label>T2 Inicio</label><input type="number" step="0.1" id="t2_i" onchange="calcCombustible()"></div>
-                    <div><label>Recargas</label><input type="number" id="num_recargas" value="0"></div>
                     <div><label>Litros Cargados</label><input type="number" step="0.1" id="l_cargados" value="0" onchange="calcCombustible()"></div>
                     <div><label>T1 Final</label><input type="number" step="0.1" id="t1_f" onchange="calcCombustible()"></div>
                     <div><label>T2 Final</label><input type="number" step="0.1" id="t2_f" onchange="calcCombustible()"></div>
                 </div>
                 <div class="grid" style="margin-top:10px;">
-                    <div><label>Total Inicio (L)</label><input type="number" id="tot_inicio" readonly style="background-color: #e9ecef;"></div>
-                    <div><label>Total Final (L)</label><input type="number" id="tot_final" readonly style="background-color: #e9ecef;"></div>
-                    <div><label>Consumo Real (L)</label><input type="number" id="t_consumido" readonly></div>
-                    <div><label>Rendimiento (Km/L)</label><input type="number" id="t_rendimiento" readonly></div>
+                    <div><label>Consumo Real (L)</label><input type="number" id="t_consumido" readonly style="background:#f4f6f9;"></div>
+                    <div><label>Rendimiento (Km/L)</label><input type="number" id="t_rendimiento" readonly style="background:#f4f6f9;"></div>
                 </div>
-                <button type="button" onclick="guardarRegistro('combustible')">💾 Guardar Combustible</button>
+                <button type="button" onclick="guardarCombustible()">💾 Guardar Registro Combustible</button>
             </form>
-        </div>
-    </div>
-
-    <!-- PESTAÑA 2: CASETAS E IAVE -->
-    <div id="tab-iave" class="tab-content">
-        <div class="card" style="background: #e8f8f5; border: 1px solid #a3e4d7;">
-            <h2>💳 Recargar Saldo a TAG IAVE</h2>
-            <form id="recargaForm">
-                <div class="grid">
-                    <div><label>Operador</label><input type="text" id="rec_operador" list="lista-operadores-iave" onchange="autocompletarTagRecarga()"></div>
-                    <div><label>TAG</label><input type="text" id="rec_tag"></div>
-                    <div><label>Fecha/Hora</label><input type="datetime-local" id="rec_fechahora"></div>
-                    <div><label>Monto ($)</label><input type="number" step="0.1" id="rec_monto"></div>
-                    <div><label>Folio / N° Recarga</label><input type="text" id="rec_folio"></div>
-                </div>
-                <button type="button" style="background: #16a085;" onclick="guardarRecargaTAG()">💵 Registrar Recarga</button>
-            </form>
-        </div>
-
-        <!-- COTIZADOR DIRECTO POR ORIGEN Y DESTINO -->
-        <div class="card" style="background: #eaf2f8; border: 1px solid #aed6f1;">
-            <h2>🔮 Cotizador Directo por Origen y Destino</h2>
-            <div class="grid">
-                <div><label>Origen (Opcional)</label><input type="text" id="est_iave_origen" placeholder="Ej. Tepotzotlán, Ojo de Agua"></div>
-                <div><label>Destino (Opcional)</label><input type="text" id="est_iave_destino" placeholder="Ej. Chapala, León"></div>
-                <div><label>Filtrar Operador (Opcional)</label><input type="text" id="est_iave_op" list="lista-operadores-iave" placeholder="TODOS"></div>
-            </div>
-            <button type="button" style="background: #27ae60;" onclick="cotizarPorOrigenDestino()">💰 Cotizar Ruta</button>
-            
-            <div id="resultado-estimador-iave" class="resumen-iave" style="display: none;">
-                <h4>Cotización para Ruta: <span id="res_ruta_nombre" style="color:#1e3c72;">-</span></h4>
-                <div class="grid" style="margin-top: 10px;">
-                    <div style="background: white; padding: 10px; border-radius: 5px; border: 1px solid #ccc;">
-                        <span style="font-size: 11px; color: #555;">Suma Solo IDA</span><br>
-                        <b id="res_costo_ida" style="font-size: 16px; color: #2980b9;">$0.00 MXN</b>
-                    </div>
-                    <div style="background: white; padding: 10px; border-radius: 5px; border: 1px solid #ccc;">
-                        <span style="font-size: 11px; color: #555;">Est. Solo VUELTA</span><br>
-                        <b id="res_costo_vuelta" style="font-size: 16px; color: #e67e22;">$0.00 MXN</b>
-                    </div>
-                    <div style="background: white; padding: 10px; border-radius: 5px; border: 1px solid #27ae60;">
-                        <span style="font-size: 11px; color: #555;">VIAJE REDONDO TOTAL</span><br>
-                        <b id="res_costo_total" style="font-size: 18px; color: #27ae60;">$0.00 MXN</b>
-                    </div>
-                </div>
-
-                <hr style="border: 0; border-top: 1px solid #ccc; margin: 15px 0;">
-                <h4 style="margin: 5px 0; color: #1e3c72;">📋 Casetas Encontradas en esta Ruta</h4>
-                <div style="overflow-x: auto; max-height: 200px;">
-                    <table style="width: 100%; background: white;" id="tabla-casetas-ruta">
-                        <thead>
-                            <tr>
-                                <th>Caseta / Ruta</th>
-                                <th>Tipo</th>
-                                <th>Operador</th>
-                                <th>Costo ($)</th>
-                            </tr>
-                        </thead>
-                        <tbody></tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-
-        <div class="card" style="background: #ffffff; border: 1px solid #ddd;">
-            <h2>🧮 Cierre / Auditoría IAVE</h2>
-            <div class="grid">
-                <div><label>Operador</label><input type="text" id="cierre_operador" list="lista-operadores-iave"></div>
-                <div><label>Inicio</label><input type="datetime-local" id="cierre_inicio"></div>
-                <div><label>Fin</label><input type="datetime-local" id="cierre_fin"></div>
-            </div>
-            <button type="button" style="background: #1e3c72;" onclick="calcularCierreCuentaIave()">💰 Sacar Balance</button>
-            <div id="resultado-cierre" class="resumen-iave" style="display: none;">
-                <h4>Resumen:</h4>
-                <p style="margin: 3px 0;"><strong>Recargas:</strong> <span id="res_recargas" style="color: #16a085;">$0</span> | <strong>Casetas:</strong> <span id="res_monto" style="color: #c0392b;">$0</span></p>
-                <p style="margin: 3px 0;"><strong>Balance Neto:</strong> <span id="res_balance" style="font-weight: bold;">$0</span></p>
-                <button type="button" style="background: #27ae60; margin-top: 5px;" onclick="generarPDFCierreIave()">📄 Descargar PDF IAVE</button>
-            </div>
         </div>
 
         <div class="card">
-            <h2>Registro Caseta Individual</h2>
-            <form id="iaveForm">
-                <input type="hidden" id="edit_index_iave" value="-1">
-                <div class="grid">
-                    <div><label>Operador</label><input type="text" id="i_operador" list="lista-operadores-iave" onchange="autocompletarTagOperador()"></div>
-                    <div><label>TAG</label><input type="text" id="i_tag"></div>
-                    <div><label>Destino / Ruta</label><input type="text" id="i_destino" placeholder="Ej. Chapala, León, Querétaro"></div>
-                    <div><label>Tipo Tramo</label><select id="i_tipo"><option value="IDA">IDA</option><option value="VUELTA">VUELTA</option></select></div>
-                    <div><label>Fecha/Hora</label><input type="datetime-local" id="i_fechahora"></div>
-                    <div><label>Caseta</label><input type="text" id="i_caseta"></div>
-                    <div><label>Importe ($)</label><input type="number" step="0.1" id="i_importe"></div>
-                </div>
-                <button type="button" onclick="guardarRegistro('iave')">💾 Guardar Caseta</button>
-            </form>
-        </div>
-    </div>
-
-    <!-- PESTAÑA NUEVA: VIAJES IAVE DE PRINCIPIO A FIN Y COMPARATIVA ENTRE OPERADORES -->
-    <div id="tab-viajes-iave" class="tab-content">
-        <div class="card" style="background: #f4f8fb; border: 1px solid #b8d4ea;">
-            <h2>🛣️ Control de Viajes IAVE (Principio a Fin) y Saldos</h2>
-            <p style="font-size: 12px; color: #555; margin-top: -5px;">
-                Agrupa automáticamente cada viaje (<b>IDA</b>, <b>VUELTA</b> o <b>Viaje Redondo</b>) por operador, calculando el <b>Saldo Inicial IAVE</b>, las <b>Recargas en ruta</b>, el <b>Gasto total en casetas</b> y el <b>Saldo Final IAVE</b>.
-            </p>
-            <div class="grid">
-                <div>
-                    <label>Operador</label>
-                    <input type="text" id="viaje_op_filtro" list="lista-operadores-iave" placeholder="TODOS">
-                </div>
-                <div>
-                    <label>Modo de Agrupación</label>
-                    <select id="viaje_modo_agrupacion" onchange="renderizarControlViajesIAVE()">
-                        <option value="TRAMO">Por Tramo (IDA / VUELTA separado)</option>
-                        <option value="REDONDO">Viaje Completo (IDA + VUELTA juntos)</option>
-                    </select>
-                </div>
-                <div>
-                    <label>Corredor / Destino</label>
-                    <select id="viaje_corredor_filtro" onchange="renderizarControlViajesIAVE()">
-                        <option value="TODOS">Todos los corredores</option>
-                    </select>
-                </div>
-                <div>
-                    <label>Inicio</label>
-                    <input type="date" id="viaje_fecha_inicio">
-                </div>
-                <div>
-                    <label>Fin</label>
-                    <input type="date" id="viaje_fecha_fin">
-                </div>
-            </div>
-            <div class="grid" style="margin-top: 8px;">
-                <button type="button" style="background: #1e3c72;" onclick="renderizarControlViajesIAVE()">🔍 Analizar Viajes IAVE</button>
-                <button type="button" style="background: #27ae60;" onclick="descargarPDFViajesIAVE()">📄 Exportar Reporte Viajes PDF</button>
-            </div>
-        </div>
-
-        <!-- RESUMEN DE SALDOS POR OPERADOR -->
-        <div class="card">
-            <h3>💳 Estado de Cuenta IAVE por Operador (Saldo Inicial → Saldo Final)</h3>
-            <p style="font-size: 11px; color: #666; margin-top: -5px;">
-                Puedes ajustar el <b>Saldo Base Inicial ($)</b> de cada operador antes del primer movimiento registrado y presionar Enter o salir del campo para recalcular toda la cadena de viajes.
-            </p>
-            <div style="overflow-x: auto;">
-                <table id="tabla-saldos-operadores">
+            <h3>Historial de Combustible</h3>
+            <div style="overflow-x:auto;">
+                <table id="tabla-combustible">
                     <thead>
                         <tr>
+                            <th>Fecha</th>
                             <th>Operador</th>
-                            <th>TAG IAVE</th>
-                            <th>Saldo Base Inicial ($)</th>
-                            <th>Total Recargas ($)</th>
-                            <th>Viajes Detectados</th>
-                            <th>Cruces Caseta</th>
-                            <th>Gasto Total Casetas ($)</th>
-                            <th>Saldo Final Actual ($)</th>
-                        </tr>
-                    </thead>
-                    <tbody></tbody>
-                </table>
-            </div>
-        </div>
-
-        <!-- COMPARATIVA ENTRE OPERADORES EN RUTAS EQUIVALENTES -->
-        <div class="card" style="background: #fdfefe; border: 1px solid #d5dbdb;">
-            <h3>⚖️ Comparativa entre Operadores por Corredor / Ruta Equivalente</h3>
-            <p style="font-size: 11px; color: #666; margin-top: -5px;">
-                Compara cuánto gasta cada operador en el mismo corredor (aunque tomen distintas casetas intermedias o libramientos). Se resalta quién tiene el gasto promedio más alto y el más bajo.
-            </p>
-            <div style="overflow-x: auto;">
-                <table id="tabla-comparativa-corredores">
-                    <thead>
-                        <tr>
-                            <th>Corredor / Ruta</th>
-                            <th>Tipo</th>
-                            <th>Operador</th>
-                            <th>Viajes</th>
-                            <th>Prom. Casetas</th>
-                            <th>Gasto Promedio ($)</th>
-                            <th>Gasto Mínimo ($)</th>
-                            <th>Gasto Máximo ($)</th>
-                            <th>Diferencia vs Más Bajo</th>
-                        </tr>
-                    </thead>
-                    <tbody></tbody>
-                </table>
-            </div>
-        </div>
-
-        <!-- DETALLE DE CADA VIAJE DE PRINCIPIO A FIN -->
-        <div class="card" id="area-viajes-iave-pdf">
-            <h3>📋 Bitácora Detallada de Viajes IAVE (Principio a Fin)</h3>
-            <div style="overflow-x: auto;">
-                <table id="tabla-viajes-detalle">
-                    <thead>
-                        <tr>
-                            <th>#</th>
-                            <th>Operador</th>
-                            <th>Tramo</th>
-                            <th>Corredor / Ruta</th>
-                            <th>Inicio → Fin</th>
-                            <th>Saldo Inicial ($)</th>
-                            <th>Recargas ($)</th>
-                            <th>Gasto Casetas ($)</th>
-                            <th>Saldo Final ($)</th>
-                            <th>Casetas Cruzadas (Secuencia)</th>
-                        </tr>
-                    </thead>
-                    <tbody></tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
-    <!-- PESTAÑA: CARGA MASIVA EXCEL -->
-    <div id="tab-excel" class="tab-content">
-        <div class="card" style="background: #eef9f1; border: 1px solid #c8e6c9;">
-            <h2>📁 Carga Masiva desde Excel</h2>
-            <p style="font-size: 12px; color: #444;">
-                Compatible tanto con la <b>Plantilla Estándar</b> como con tu archivo <b>Tabulador_Casetas.xlsx</b> (lee automáticamente las pestañas de cada operador con columnas <i>Viaje, Fecha y Hora, Plaza de Cobro / Caseta, Tarifa / Importe, N° Recarga, Monto</i>).
-            </p>
-            <button type="button" style="background: #27ae60;" onclick="descargarPlantillaExcel()">📥 1. Descargar Plantilla</button>
-            <div style="margin-top: 15px; border: 2px dashed #27ae60; padding: 15px; text-align: center; background: white;">
-                <label style="display: block; margin-bottom: 8px;"><b>2. Selecciona tu Excel (.xlsx, .xls, .csv):</b></label>
-                <input type="file" id="archivo_excel" accept=".xlsx, .xls, .csv">
-                <button type="button" style="background: #1e3c72; margin-top: 10px;" onclick="procesarExcelMasivo()">🚀 3. Cargar a la PWA</button>
-            </div>
-            <div id="res_excel_status" style="margin-top: 10px; font-size: 12px; font-weight: bold;"></div>
-        </div>
-    </div>
-
-    <!-- PESTAÑA 3: OPERADORES -->
-    <div id="tab-operadores" class="tab-content">
-        <div class="card">
-            <h2>👥 Catálogo de Operadores</h2>
-            <form id="opForm">
-                <div class="grid">
-                    <div><label>Nombre</label><input type="text" id="op_nombre"></div>
-                    <div><label>Área</label><select id="op_area"><option value="IAVE">IAVE</option><option value="Combustible">Combustible</option><option value="Ambos">Ambos</option></select></div>
-                    <div><label>TAG</label><input type="text" id="op_tag"></div>
-                    <div><label>Saldo Inicial IAVE ($)</label><input type="number" step="0.01" id="op_saldo_inicial" value="0"></div>
-                </div>
-                <button type="button" style="background: #27ae60;" onclick="guardarOperador()">➕ Agregar</button>
-            </form>
-            <h3 style="margin-top: 15px;">Registrados</h3>
-            <div style="overflow-x: auto;">
-                <table id="tabla-operadores">
-                    <thead><tr><th>Nombre</th><th>Área</th><th>TAG</th><th>Saldo Inicial IAVE ($)</th><th>Acciones</th></tr></thead>
-                    <tbody></tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
-    <!-- PESTAÑA 4: GRÁFICAS Y KPIS INDIVIDUALES -->
-    <div id="tab-comparativa" class="tab-content">
-        <div class="card">
-            <h2>📈 Gráficas, Métricas y Reportes Individuales</h2>
-            <div class="grid">
-                <div><label>Filtrar Operador</label><input type="text" id="graf_operador" list="lista-operadores-todos" placeholder="Dejar vacío = TODOS"></div>
-                <div><label>Área a Visualizar</label>
-                    <select id="graf_area" onchange="actualizarGraficas()">
-                        <option value="AMBOS">Ver Ambos (IAVE y Combustible)</option>
-                        <option value="IAVE">Solo 💳 Casetas IAVE</option>
-                        <option value="COMBUSTIBLE">Solo ⛽ Combustible</option>
-                    </select>
-                </div>
-                <div><label>Inicio</label><input type="date" id="graf_inicio"></div>
-                <div><label>Fin</label><input type="date" id="graf_fin"></div>
-            </div>
-            <div class="grid" style="margin-top: 10px;">
-                <button type="button" style="background: #27ae60;" onclick="actualizarGraficas()">🔄 Actualizar Gráficas</button>
-                <button type="button" style="background: #8e44ad;" onclick="descargarPDFGraficas()">📄 Exportar PDF Ejecutivo</button>
-            </div>
-
-            <!-- CONTENEDOR EXCLUSIVO PARA PDF INDEPENDIENTE -->
-            <div id="area-graficas-pdf" style="padding: 12px; background: white; margin-top: 15px;">
-                <div style="text-align: center; border-bottom: 2px solid #1e3c72; padding-bottom: 8px; margin-bottom: 12px;">
-                    <h3 style="margin: 0; color: #1e3c72; font-size: 16px;">REPORTE EJECUTIVO DE FLOTA</h3>
-                    <span id="pdf_subtitulo_filtro" style="font-size: 11px; color: #666;">Filtro General - Todos los Operadores</span>
-                </div>
-
-                <!-- KPIS PRINCIPALES -->
-                <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-bottom: 15px;">
-                    <div class="kpi-box">
-                        <div class="kpi-title">⏱️ Horas Viaje</div>
-                        <div class="kpi-value" id="kpi_horas_viaje" style="color: #2980b9;">0 hrs</div>
-                    </div>
-                    <div class="kpi-box">
-                        <div class="kpi-title">💵 Casetas Total</div>
-                        <div class="kpi-value" id="kpi_monto_casetas" style="color: #27ae60;">$0 MXN</div>
-                    </div>
-                    <div class="kpi-box">
-                        <div class="kpi-title">⛽ Diésel Litros</div>
-                        <div class="kpi-value" id="kpi_litros_diesel" style="color: #d35400;">0 L</div>
-                    </div>
-                    <div class="kpi-box">
-                        <div class="kpi-title">🛣️ Prom. Caseta</div>
-                        <div class="kpi-value" id="kpi_costo_prom_caseta" style="color: #8e44ad;">$0 MXN</div>
-                    </div>
-                </div>
-
-                <!-- SECCIÓN CASETAS IAVE -->
-                <div id="seccion_grafica_iave">
-                    <h3 style="margin-top: 10px; font-size: 13px; color: #1e3c72;">💳 Gasto de Casetas IAVE</h3>
-                    <div class="chart-container"><canvas id="chartPeajes"></canvas></div>
-                </div>
-
-                <!-- SECCIÓN COMBUSTIBLE -->
-                <div id="seccion_grafica_combustible" style="margin-top: 25px;">
-                    <h3 style="margin-top: 10px; font-size: 13px; color: #1e3c72;">⛽ Rendimiento de Combustible (Km/L)</h3>
-                    <div class="chart-container"><canvas id="chartRendimiento"></canvas></div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- PESTAÑA 5: HISTORIAL Y PDF CON ORDENAMIENTO -->
-    <div id="tab-historial" class="tab-content">
-        <div class="card">
-            <h2>📊 Historial y Borrado Masivo</h2>
-            <div class="grid">
-                <div><label>Filtrar Operador</label><input type="text" id="filtro_operador" list="lista-operadores-todos"></div>
-                <div><label>Inicio</label><input type="date" id="filtro_inicio"></div>
-                <div><label>Fin</label><input type="date" id="filtro_fin"></div>
-            </div>
-            <div class="grid">
-                <button type="button" style="background: #2980b9;" onclick="filtrarHistorial()">🔍 Filtrar</button>
-                <button type="button" style="background: #e74c3c;" onclick="eliminarSeleccionados()">🗑️ Eliminar Seleccionados</button>
-                <button type="button" style="background: #27ae60;" onclick="descargarPDFDirecto()">📄 PDF General</button>
-            </div>
-            
-            <div style="overflow-x: auto; margin-top: 10px;">
-                <table id="tabla-historial">
-                    <thead>
-                        <tr>
-                            <th style="width: 30px; text-align: center;"><input type="checkbox" id="sel-todos" onclick="seleccionarTodos(this)"></th>
-                            <th onclick="ordenarHistorial('fecha')">Fecha <span id="sort_fecha">⇅</span></th>
-                            <th onclick="ordenarHistorial('tipo')">Área <span id="sort_tipo">⇅</span></th>
-                            <th onclick="ordenarHistorial('operador')">Operador <span id="sort_operador">⇅</span></th>
-                            <th>Detalle</th>
-                            <th onclick="ordenarHistorial('monto')">Monto <span id="sort_monto">⇅</span></th>
+                            <th>Ruta</th>
+                            <th>Km</th>
+                            <th>Consumo (L)</th>
+                            <th>Rendimiento</th>
                             <th>Acción</th>
                         </tr>
                     </thead>
@@ -483,1098 +270,599 @@
         </div>
     </div>
 
-    <div id="reporte-pdf-area">
-        <h1 style="color: #1e3c72; font-size: 18px; text-align: center;">REPORTE GENERAL DE FLOTAS</h1>
-        <hr>
-        <div id="contenido-pdf"></div>
+    <div id="tab-excel" class="tab-content">
+        <div class="card">
+            <h2>📁 Cargar Historial desde Excel</h2>
+            <p class="muted">Importa tu archivo <b>Tabulador_Casetas.xlsx</b> o una plantilla para alimentar el historial de estimación y viajes.</p>
+            <button type="button" class="btn-green" onclick="descargarPlantillaExcel()">📥 Descargar Plantilla Excel</button>
+            <div style="margin-top:14px; border:2px dashed #27ae60; padding:15px; text-align:center; background:#fafafa;">
+                <input type="file" id="archivo_excel" accept=".xlsx, .xls, .csv">
+                <button type="button" onclick="procesarExcelMasivo()">🚀 Importar al Historial</button>
+            </div>
+            <div id="excel_msg" style="margin-top:10px; font-weight:bold;"></div>
+        </div>
+    </div>
+
+    <div id="tab-operadores" class="tab-content">
+        <div class="card">
+            <h2>👥 Operadores</h2>
+            <div class="grid">
+                <div><label>Nombre *</label><input type="text" id="op_nombre" placeholder="Ej. Gallo, Ruben, Alvaro"></div>
+                <div><label>TAG IAVE</label><input type="text" id="op_tag" placeholder="Ej. CPFI11489490"></div>
+                <div><label>Saldo Base ($)</label><input type="number" step="0.01" id="op_saldo" value="0"></div>
+            </div>
+            <button type="button" class="btn-green" onclick="guardarOperador()">➕ Guardar Operador</button>
+            <div style="overflow-x:auto;">
+                <table id="tabla-operadores">
+                    <thead><tr><th>Operador</th><th>TAG</th><th>Saldo Base</th><th>Acción</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
     </div>
 
     <script>
-        let myChartPeajes = null;
-        let myChartRend = null;
-        let datosCierreIaveActual = null;
-        let datosResumenFuelActual = null;
-        let historialOrdenActual = { columna: 'fecha', ascendente: false };
+        const KEY_VIAJES = 'bd_viajes_transporte_v1';
+        const KEY_OPS = 'bd_operadores_transporte_v1';
+        const KEY_FUEL = 'bd_combustible_transporte_v1';
 
-        function normalizarTexto(txt) {
-            if (!txt) return "";
-            return txt.toString().normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+        function norm(txt) {
+            return (txt || '').toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
         }
 
-        function formatoMoneda(num) {
-            const val = parseFloat(num) || 0;
-            return '$' + val.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        function money(n) {
+            return '$' + (parseFloat(n) || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function fechaLocalInput() {
+            const d = new Date();
+            d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+            return d.toISOString().slice(0, 16);
+        }
+
+        function normalizarFechaExcel(val) {
+            if (!val) return new Date().toISOString().slice(0, 19).replace('T', ' ');
+            if (val instanceof Date && !isNaN(val.getTime())) {
+                return val.toISOString().slice(0, 19).replace('T', ' ');
+            }
+            if (typeof val === 'number' && !isNaN(val)) {
+                const jsDate = new Date(Math.round((val - 25569) * 86400 * 1000));
+                if (!isNaN(jsDate.getTime())) return jsDate.toISOString().slice(0, 19).replace('T', ' ');
+            }
+            return val.toString().replace('T', ' ').trim();
         }
 
         window.addEventListener('DOMContentLoaded', () => {
-            const hoy = new Date().toISOString().split('T')[0];
-            document.getElementById('f_fecha').value = hoy;
-            actualizarListasOperadores();
-            calcularNumeroViajeAuto();
+            document.getElementById('f_fecha').value = new Date().toISOString().split('T')[0];
+            document.getElementById('via_fecha').value = fechaLocalInput();
+            document.getElementById('cas_fecha').value = fechaLocalInput();
+            refrescarListas();
+            renderizarViajes();
+            renderizarOperadores();
+            renderizarCombustible();
         });
 
-        function cambiarPestaña(evt, idTab) {
-            let contents = document.getElementsByClassName("tab-content");
-            for (let c of contents) c.classList.remove("active");
-            let btns = document.getElementsByClassName("tab-btn");
-            for (let b of btns) b.classList.remove("active");
-            document.getElementById(idTab).classList.add("active");
-            if (evt && evt.currentTarget) evt.currentTarget.classList.add("active");
-            if (idTab === 'tab-historial') cargarHistorial();
-            if (idTab === 'tab-comparativa') actualizarGraficas();
-            if (idTab === 'tab-operadores') cargarTablaOperadores();
-            if (idTab === 'tab-viajes-iave') renderizarControlViajesIAVE();
+        function cambiarPestaña(evt, tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            if (evt && evt.currentTarget) evt.currentTarget.classList.add('active');
+            if (tabId === 'tab-viajes') renderizarViajes();
+            if (tabId === 'tab-operadores') renderizarOperadores();
+            if (tabId === 'tab-combustible') renderizarCombustible();
         }
 
-        function normalizarFecha(val) {
-            if (!val) return new Date().toISOString().split('T')[0];
-            if (val instanceof Date && !isNaN(val.getTime())) {
-                let yyyy = val.getFullYear();
-                let mm = String(val.getMonth() + 1).padStart(2, '0');
-                let dd = String(val.getDate()).padStart(2, '0');
-                let hh = String(val.getHours()).padStart(2, '0');
-                let min = String(val.getMinutes()).padStart(2, '0');
-                let ss = String(val.getSeconds()).padStart(2, '0');
-                return `${yyyy}-${mm}-${dd} ${hh}:${min}:${ss}`;
+        function getViajes() { return JSON.parse(localStorage.getItem(KEY_VIAJES) || '[]'); }
+        function setViajes(arr) { localStorage.setItem(KEY_VIAJES, JSON.stringify(arr)); }
+        function getOps() { return JSON.parse(localStorage.getItem(KEY_OPS) || '[]'); }
+        function setOps(arr) { localStorage.setItem(KEY_OPS, JSON.stringify(arr)); }
+        function getFuel() { return JSON.parse(localStorage.getItem(KEY_FUEL) || '[]'); }
+        function setFuel(arr) { localStorage.setItem(KEY_FUEL, JSON.stringify(arr)); }
+
+        function refrescarListas() {
+            const ops = getOps();
+            const viajes = getViajes();
+            const dlOps = document.getElementById('lista-operadores');
+            const dlOri = document.getElementById('lista-rutas-origen');
+            const dlDest = document.getElementById('lista-rutas-destino');
+
+            const nombresOp = [...new Set([...ops.map(o => o.nombre), ...viajes.map(v => v.operador)].filter(Boolean))];
+            const origenes = [...new Set(viajes.map(v => v.origen).filter(Boolean))];
+            const destinos = [...new Set(viajes.map(v => v.destino).filter(Boolean))];
+
+            dlOps.innerHTML = nombresOp.map(n => `<option value="${n}">`).join('');
+            dlOri.innerHTML = origenes.map(o => `<option value="${o}">`).join('');
+            dlDest.innerHTML = destinos.map(d => `<option value="${d}">`).join('');
+
+            const selViaje = document.getElementById('cas_viaje_id');
+            const actual = selViaje.value;
+            selViaje.innerHTML = '';
+            if (viajes.length === 0) {
+                selViaje.innerHTML = '<option value="">-- Primero registra un viaje arriba --</option>';
+            } else {
+                viajes.forEach((v, i) => {
+                    const gasto = totalCasetas(v);
+                    const opt = document.createElement('option');
+                    opt.value = v.id;
+                    opt.textContent = `#${i + 1} | ${v.operador}: ${v.origen || 'S/O'} → ${v.destino || 'S/D'} (${v.tipo}) | Casetas: ${money(gasto)}`;
+                    if (v.id === actual) opt.selected = true;
+                    selViaje.appendChild(opt);
+                });
             }
-            if (typeof val === 'number' || (!isNaN(val) && !val.toString().includes('-') && !val.toString().includes('/'))) {
-                let numPuro = parseFloat(val);
-                let fechaJS = new Date(Math.round((numPuro - 25569) * 86400 * 1000));
-                if (!isNaN(fechaJS.getTime())) {
-                    let yyyy = fechaJS.getUTCFullYear();
-                    let mm = String(fechaJS.getUTCMonth() + 1).padStart(2, '0');
-                    let dd = String(fechaJS.getUTCDate()).padStart(2, '0');
-                    let hh = String(fechaJS.getUTCHours()).padStart(2, '0');
-                    let min = String(fechaJS.getUTCMinutes()).padStart(2, '0');
-                    let ss = String(fechaJS.getUTCSeconds()).padStart(2, '0');
-                    if (numPuro % 1 !== 0) return `${yyyy}-${mm}-${dd} ${hh}:${min}:${ss}`;
-                    return `${yyyy}-${mm}-${dd}`;
+        }
+
+        function totalCasetas(viaje) {
+            return (viaje.movimientos || [])
+                .filter(m => m.tipo === 'caseta')
+                .reduce((acc, m) => acc + (parseFloat(m.monto) || 0), 0);
+        }
+
+        function totalRecargas(viaje) {
+            return (viaje.movimientos || [])
+                .filter(m => m.tipo === 'recarga')
+                .reduce((acc, m) => acc + (parseFloat(m.monto) || 0), 0);
+        }
+
+        function autocompletarOperadorViaje() {
+            const nombre = norm(document.getElementById('via_op').value);
+            const op = getOps().find(o => norm(o.nombre) === nombre);
+            if (op) {
+                if (op.tag && !document.getElementById('via_tag').value) document.getElementById('via_tag').value = op.tag;
+                if (op.saldo_base && parseFloat(document.getElementById('via_saldo_ini').value || 0) === 0) {
+                    document.getElementById('via_saldo_ini').value = op.saldo_base;
                 }
             }
-            let f = val.toString().trim();
-            if (f.includes('/') || (f.includes('-') && f.split('-')[0].length <= 2)) {
-                let sep = f.includes('/') ? '/' : '-';
-                let partes = f.split(' ')[0].split(sep);
-                if (partes.length === 3) {
-                    let dia = partes[0].padStart(2, '0');
-                    let mes = partes[1].padStart(2, '0');
-                    let anio = partes[2];
-                    if (anio.length === 2) anio = '20' + anio;
-                    let hora = f.includes(' ') ? ' ' + f.split(' ')[1] : '';
-                    return `${anio}-${mes}-${dia}${hora}`;
-                }
-            }
-            return f;
         }
 
-        function descargarPlantillaExcel() {
-            const datosPlantilla = [
-                { Tipo: "iave", FechaHora: "10/04/2026 08:30", Operador: "Alvaro", Tag: "CPFI11489490", CasetaRuta: "Tepotzotlan", TipoViaje: "IDA", MontoLitros: 120, Origen: "Tepotzotlan", Destino: "Chapala", Km: 0 },
-                { Tipo: "combustible", FechaHora: "10/04/2026", Operador: "Juan Perez", Tag: "", CasetaRuta: "", TipoViaje: "", MontoLitros: 85, Origen: "Tepotzotlan", Destino: "Guanajuato", Km: 350 },
-                { Tipo: "recarga_tag", FechaHora: "09/04/2026 10:00", Operador: "Alvaro", Tag: "CPFI11489490", CasetaRuta: "Abono Semanal", TipoViaje: "", MontoLitros: 1500, Origen: "", Destino: "", Km: 0 }
-            ];
-            const ws = XLSX.utils.json_to_sheet(datosPlantilla);
-            const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, "Plantilla_Flotas");
-            XLSX.writeFile(wb, "Plantilla_Carga_Masiva_Flotas.xlsx");
-        }
+        function crearViaje() {
+            const operador = document.getElementById('via_op').value.trim();
+            const origen = document.getElementById('via_origen').value.trim();
+            const destino = document.getElementById('via_destino').value.trim();
+            const tipo = document.getElementById('via_tipo').value;
+            const fecha = (document.getElementById('via_fecha').value || fechaLocalInput()).replace('T', ' ');
+            const tag = document.getElementById('via_tag').value.trim();
+            const saldoIni = parseFloat(document.getElementById('via_saldo_ini').value) || 0;
 
-        // DETECTA AUTOMATICAMENTE SI EL EXCEL ES EL TABULADOR DE CASETAS POR HOJA DE OPERADOR O LA PLANTILLA ESTANDAR
-        function procesarExcelMasivo() {
-            const fileInput = document.getElementById('archivo_excel');
-            const statusDiv = document.getElementById('res_excel_status');
-
-            if (!fileInput.files || fileInput.files.length === 0) {
-                alert('⚠️ Selecciona un archivo de Excel.');
+            if (!operador || !origen || !destino) {
+                alert('⚠️ Indica Operador, Origen y Destino para registrar el viaje.');
                 return;
             }
 
-            const file = fileInput.files[0];
-            const reader = new FileReader();
+            const viajes = getViajes();
+            const nuevoId = 'VJ_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+            viajes.push({
+                id: nuevoId, operador, tag, origen, destino, tipo, fecha,
+                saldoInicial: saldoIni, movimientos: []
+            });
+            setViajes(viajes);
 
+            document.getElementById('via_destino').value = '';
+            document.getElementById('via_saldo_ini').value = '0';
+            refrescarListas();
+            document.getElementById('cas_viaje_id').value = nuevoId;
+            renderizarViajes();
+            alert('✅ Viaje registrado. Ya puedes agregar sus casetas en el paso 3.');
+        }
+
+        function toggleCamposCaseta() {
+            const tipoMov = document.getElementById('cas_mov_tipo').value;
+            document.getElementById('div_cas_nombre').style.display = tipoMov === 'caseta' ? 'block' : 'none';
+        }
+
+        function agregarMovimientoAViaje() {
+            const viajeId = document.getElementById('cas_viaje_id').value;
+            const tipoMov = document.getElementById('cas_mov_tipo').value;
+            const fecha = (document.getElementById('cas_fecha').value || fechaLocalInput()).replace('T', ' ');
+            const caseta = document.getElementById('cas_nombre').value.trim();
+            const monto = parseFloat(document.getElementById('cas_monto').value);
+
+            if (!viajeId) { alert('⚠️ Selecciona un viaje.'); return; }
+            if (tipoMov === 'caseta' && !caseta) { alert('⚠️ Escribe el nombre de la caseta.'); return; }
+            if (isNaN(monto) || monto <= 0) { alert('⚠️ Ingresa un monto mayor a 0.'); return; }
+
+            const viajes = getViajes();
+            const idx = viajes.findIndex(v => v.id === viajeId);
+            if (idx === -1) return;
+
+            viajes[idx].movimientos.push({
+                tipo: tipoMov,
+                nombre: tipoMov === 'caseta' ? caseta : 'Recarga IAVE',
+                monto, fecha
+            });
+            setViajes(viajes);
+
+            document.getElementById('cas_nombre').value = '';
+            document.getElementById('cas_monto').value = '';
+            renderizarViajes();
+            alert(tipoMov === 'caseta' ? '✅ Caseta agregada al viaje.' : '✅ Recarga agregada al viaje.');
+        }
+
+        function eliminarViaje(id) {
+            if (!confirm('¿Eliminar este viaje y sus casetas?')) return;
+            setViajes(getViajes().filter(v => v.id !== id));
+            refrescarListas();
+            renderizarViajes();
+        }
+
+        function estimarGastoViaje() {
+            const opFiltro = norm(document.getElementById('est_op').value);
+            const oriFiltro = norm(document.getElementById('est_origen').value);
+            const destFiltro = norm(document.getElementById('est_destino').value);
+            const tipoEst = document.getElementById('est_tipo').value;
+
+            if (!opFiltro && !oriFiltro && !destFiltro) {
+                alert('⚠️ Escribe al menos un Operador, Origen o Destino para estimar.');
+                return;
+            }
+
+            const viajes = getViajes().filter(v => totalCasetas(v) > 0);
+            const coincide = v => {
+                const matchOp = !opFiltro || norm(v.operador).includes(opFiltro);
+                const matchOri = !oriFiltro || norm(v.origen).includes(oriFiltro) || norm((v.movimientos || []).map(m => m.nombre).join(' ')).includes(oriFiltro);
+                const matchDest = !destFiltro || norm(v.destino).includes(destFiltro) || norm((v.movimientos || []).map(m => m.nombre).join(' ')).includes(destFiltro);
+                return matchOp && matchOri && matchDest;
+            };
+
+            let montos = [];
+            let casetasSet = new Set();
+
+            if (tipoEst === 'IDA' || tipoEst === 'VUELTA') {
+                const filtrados = viajes.filter(v => coincide(v) && v.tipo === tipoEst);
+                const base = filtrados.length > 0 ? filtrados : viajes.filter(coincide);
+                montos = base.map(v => totalCasetas(v));
+                base.forEach(v => (v.movimientos || []).filter(m => m.tipo === 'caseta').forEach(m => casetasSet.add(m.nombre)));
+            } else {
+                const redondos = viajes.filter(v => coincide(v) && v.tipo === 'REDONDO');
+                if (redondos.length > 0) {
+                    montos = redondos.map(v => totalCasetas(v));
+                    redondos.forEach(v => (v.movimientos || []).filter(m => m.tipo === 'caseta').forEach(m => casetasSet.add(m.nombre)));
+                } else {
+                    const idas = viajes.filter(v => coincide(v) && v.tipo === 'IDA').map(v => totalCasetas(v));
+                    const vueltas = viajes.filter(v => coincide(v) && v.tipo === 'VUELTA').map(v => totalCasetas(v));
+                    if (idas.length > 0 && vueltas.length > 0) {
+                        const promI = idas.reduce((a, b) => a + b, 0) / idas.length;
+                        const promV = vueltas.reduce((a, b) => a + b, 0) / vueltas.length;
+                        montos = [promI + promV];
+                    } else if (idas.length > 0) {
+                        const promI = idas.reduce((a, b) => a + b, 0) / idas.length;
+                        montos = [promI * 2];
+                    } else {
+                        montos = viajes.filter(coincide).map(v => totalCasetas(v));
+                    }
+                    viajes.filter(coincide).forEach(v => (v.movimientos || []).filter(m => m.tipo === 'caseta').forEach(m => casetasSet.add(m.nombre)));
+                }
+            }
+
+            if (montos.length === 0) {
+                alert('ℹ️ No hay viajes con casetas en el historial para ese filtro.');
+                document.getElementById('box-estimacion').style.display = 'none';
+                return;
+            }
+
+            const prom = montos.reduce((a, b) => a + b, 0) / montos.length;
+            const min = Math.min(...montos);
+            const max = Math.max(...montos);
+            const sugerido = prom * 1.10;
+
+            const titulo = [
+                document.getElementById('est_op').value.trim() || 'Todos',
+                (document.getElementById('est_origen').value.trim() || 'Origen') + ' → ' + (document.getElementById('est_destino').value.trim() || 'Destino'),
+                tipoEst
+            ].join(' | ');
+
+            document.getElementById('est_titulo_ruta').textContent = titulo;
+            document.getElementById('est_muestras').textContent = `${montos.length} registro(s) en historial`;
+            document.getElementById('est_prom').textContent = money(prom);
+            document.getElementById('est_rango').textContent = `${money(min)} – ${money(max)}`;
+            document.getElementById('est_sugerido').textContent = money(sugerido);
+
+            const listaCasetas = [...casetasSet].slice(0, 12);
+            document.getElementById('est_casetas_ref').textContent = listaCasetas.length
+                ? 'Casetas vistas en historial: ' + listaCasetas.join(' · ')
+                : '';
+            document.getElementById('box-estimacion').style.display = 'block';
+        }
+
+        function renderizarViajes() {
+            const opF = norm(document.getElementById('filt_via_op').value);
+            const destF = norm(document.getElementById('filt_via_dest').value);
+            const viajes = getViajes();
+            const tbody = document.querySelector('#tabla-viajes tbody');
+            tbody.innerHTML = '';
+
+            const filtrados = viajes.filter(v => {
+                const mOp = !opF || norm(v.operador).includes(opF);
+                const mDest = !destF || norm(v.destino).includes(destF) || norm(v.origen).includes(destF);
+                return mOp && mDest;
+            });
+
+            if (filtrados.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;" class="muted">Sin viajes registrados aún.</td></tr>';
+                return;
+            }
+
+            filtrados.forEach((v, idx) => {
+                const rec = totalRecargas(v);
+                const gas = totalCasetas(v);
+                const saldoFinal = (parseFloat(v.saldoInicial) || 0) + rec - gas;
+                const casetasTxt = (v.movimientos || [])
+                    .filter(m => m.tipo === 'caseta')
+                    .map(m => `${m.nombre} (${money(m.monto)})`)
+                    .join(', ') || '<span class="muted">Sin casetas aún</span>';
+                const pillClass = v.tipo === 'VUELTA' ? 'pill-vuelta' : 'pill-ida';
+
+                tbody.innerHTML += `<tr>
+                    <td><b>${idx + 1}</b></td>
+                    <td><b>${v.operador}</b></td>
+                    <td>${v.origen || 'S/O'} → <b>${v.destino || 'S/D'}</b></td>
+                    <td><span class="pill ${pillClass}">${v.tipo}</span></td>
+                    <td>${v.fecha || '-'}</td>
+                    <td>${money(v.saldoInicial)}</td>
+                    <td class="pos">${rec > 0 ? '+' + money(rec) : money(0)}</td>
+                    <td class="neg">-${money(gas)}</td>
+                    <td class="${saldoFinal >= 0 ? 'pos' : 'neg'}">${money(saldoFinal)}</td>
+                    <td>
+                        <div style="font-size:11px; max-width:240px;">${casetasTxt}</div>
+                        <button type="button" class="btn-sm btn-red" onclick="eliminarViaje('${v.id}')">🗑️</button>
+                    </td>
+                </tr>`;
+            });
+        }
+
+        function exportarPDFViajes() {
+            const elem = document.getElementById('area-pdf-viajes');
+            html2pdf().set({
+                margin: 8,
+                filename: 'Viajes_IAVE_Historial.pdf',
+                jsPDF: { orientation: 'landscape', format: 'letter' }
+            }).from(elem).save();
+        }
+
+        function guardarOperador() {
+            const nombre = document.getElementById('op_nombre').value.trim();
+            const tag = document.getElementById('op_tag').value.trim();
+            const saldo_base = parseFloat(document.getElementById('op_saldo').value) || 0;
+            if (!nombre) { alert('⚠️ Escribe el nombre del operador.'); return; }
+            const ops = getOps();
+            ops.push({ nombre, tag, saldo_base });
+            setOps(ops);
+            document.getElementById('op_nombre').value = '';
+            document.getElementById('op_tag').value = '';
+            document.getElementById('op_saldo').value = '0';
+            refrescarListas();
+            renderizarOperadores();
+        }
+
+        function eliminarOperador(i) {
+            const ops = getOps();
+            ops.splice(i, 1);
+            setOps(ops);
+            refrescarListas();
+            renderizarOperadores();
+        }
+
+        function renderizarOperadores() {
+            const ops = getOps();
+            const tbody = document.querySelector('#tabla-operadores tbody');
+            tbody.innerHTML = '';
+            if (ops.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;" class="muted">Sin operadores guardados.</td></tr>';
+                return;
+            }
+            ops.forEach((o, i) => {
+                tbody.innerHTML += `<tr>
+                    <td><b>${o.nombre}</b></td>
+                    <td>${o.tag || '-'}</td>
+                    <td>${money(o.saldo_base)}</td>
+                    <td><button type="button" class="btn-sm btn-red" onclick="eliminarOperador(${i})">🗑️</button></td>
+                </tr>`;
+            });
+        }
+
+        function calcCombustible() {
+            const t1i = parseFloat(document.getElementById('t1_i').value) || 0;
+            const t2i = parseFloat(document.getElementById('t2_i').value) || 0;
+            const carg = parseFloat(document.getElementById('l_cargados').value) || 0;
+            const t1f = parseFloat(document.getElementById('t1_f').value) || 0;
+            const t2f = parseFloat(document.getElementById('t2_f').value) || 0;
+            const km = parseFloat(document.getElementById('f_km').value) || 0;
+            const cons = (t1i + t2i + carg) - (t1f + t2f);
+            const rend = km > 0 && cons > 0 ? (km / cons) : 0;
+            document.getElementById('t_consumido').value = cons.toFixed(1);
+            document.getElementById('t_rendimiento').value = rend.toFixed(2);
+        }
+
+        function guardarCombustible() {
+            calcCombustible();
+            const fecha = document.getElementById('f_fecha').value;
+            const operador = document.getElementById('f_operador').value.trim() || 'Sin Nombre';
+            const origen = document.getElementById('f_origen').value.trim();
+            const destino = document.getElementById('f_destino').value.trim();
+            const km = parseFloat(document.getElementById('f_km').value) || 0;
+            const consumo = parseFloat(document.getElementById('t_consumido').value) || 0;
+            const rend = parseFloat(document.getElementById('t_rendimiento').value) || 0;
+
+            const fuel = getFuel();
+            fuel.push({ fecha, operador, origen, destino, km, consumo, rend });
+            setFuel(fuel);
+            renderizarCombustible();
+            alert('✅ Registro de combustible guardado.');
+        }
+
+        function eliminarCombustible(i) {
+            const fuel = getFuel();
+            fuel.splice(i, 1);
+            setFuel(fuel);
+            renderizarCombustible();
+        }
+
+        function renderizarCombustible() {
+            const fuel = getFuel();
+            const tbody = document.querySelector('#tabla-combustible tbody');
+            tbody.innerHTML = '';
+            if (fuel.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;" class="muted">Sin registros de combustible.</td></tr>';
+                return;
+            }
+            fuel.forEach((f, i) => {
+                tbody.innerHTML += `<tr>
+                    <td>${f.fecha}</td>
+                    <td><b>${f.operador}</b></td>
+                    <td>${f.origen || 'S/O'} → ${f.destino || 'S/D'}</td>
+                    <td>${f.km} km</td>
+                    <td>${f.consumo} L</td>
+                    <td><b>${f.rend} Km/L</b></td>
+                    <td><button type="button" class="btn-sm btn-red" onclick="eliminarCombustible(${i})">🗑️</button></td>
+                </tr>`;
+            });
+        }
+
+        function descargarPlantillaExcel() {
+            const rows = [
+                { Operador: 'Gallo', Origen: 'Pachuca', Destino: 'León', Tipo: 'IDA', FechaHora: '2026-09-01 10:00', SaldoInicial: 0, Caseta: 'Ojo de Agua', Monto: 303 },
+                { Operador: 'Gallo', Origen: 'Pachuca', Destino: 'León', Tipo: 'IDA', FechaHora: '2026-09-02 06:27', SaldoInicial: 0, Caseta: 'Revolución', Monto: 169 }
+            ];
+            const ws = XLSX.utils.json_to_sheet(rows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Viajes');
+            XLSX.writeFile(wb, 'Plantilla_Viajes_Casetas.xlsx');
+        }
+
+        function procesarExcelMasivo() {
+            const inp = document.getElementById('archivo_excel');
+            if (!inp.files || !inp.files.length) {
+                alert('⚠️ Selecciona un archivo Excel.');
+                return;
+            }
+            const reader = new FileReader();
             reader.onload = function(e) {
                 try {
-                    const data = new Uint8Array(e.target.result);
-                    const workbook = XLSX.read(data, { type: 'array' });
+                    const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+                    let viajes = getViajes();
+                    let ops = getOps();
+                    let agregados = 0;
 
-                    let bd = JSON.parse(localStorage.getItem('bd_transporte') || '[]');
-                    let ops = JSON.parse(localStorage.getItem('bd_operadores') || '[]');
-                    let importados = 0;
+                    wb.SheetNames.forEach(sheetName => {
+                        if (norm(sheetName).includes('resumen')) return;
+                        const matrix = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: null });
+                        if (!matrix.length) return;
 
-                    workbook.SheetNames.forEach(sheetName => {
-                        const sheetNorm = normalizarTexto(sheetName);
-                        if (sheetNorm.includes('resumen')) return;
-
-                        const rawMatrix = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1, defval: null });
-                        if (!rawMatrix || rawMatrix.length === 0) return;
-
-                        // Buscar si tiene cabecera estilo Tabulador_Casetas ("Plaza de Cobro / Caseta" o "Tarifa / Importe")
-                        let headerRowIdx = -1;
-                        let operadorHoja = sheetName.trim();
+                        let headerIdx = -1;
+                        let opHoja = sheetName.trim();
                         let tagHoja = '';
 
-                        for (let r = 0; r < Math.min(rawMatrix.length, 15); r++) {
-                            const row = rawMatrix[r];
-                            if (!row) continue;
+                        for (let r = 0; r < Math.min(matrix.length, 15); r++) {
+                            const row = matrix[r] || [];
                             for (let c = 0; c < row.length; c++) {
-                                const cellTxt = normalizarTexto(row[c]);
-                                if (cellTxt === 'operador:' && row[c + 1]) operadorHoja = row[c + 1].toString().trim();
-                                if (cellTxt === 'tag iave:' && row[c + 1]) tagHoja = row[c + 1].toString().trim();
-                                if (cellTxt.includes('plaza de cobro') || cellTxt.includes('tarifa / importe')) {
-                                    headerRowIdx = r;
-                                }
+                                const txt = norm(row[c]);
+                                if (txt === 'operador:' && row[c + 1]) opHoja = String(row[c + 1]).trim();
+                                if (txt === 'tag iave:' && row[c + 1]) tagHoja = String(row[c + 1]).trim();
+                                if (txt.includes('plaza de cobro') || txt.includes('tarifa / importe')) headerIdx = r;
                             }
-                            if (headerRowIdx !== -1) break;
+                            if (headerIdx !== -1) break;
                         }
 
-                        if (headerRowIdx !== -1) {
-                            // FORMATO TABULADOR DE CASETAS (Gallo, Ruben, Alvaro, etc.)
-                            const headers = rawMatrix[headerRowIdx].map(h => normalizarTexto(h));
-                            const idxViaje = headers.findIndex(h => h === 'viaje');
-                            const idxFecha = headers.findIndex(h => h.includes('fecha'));
-                            const idxCaseta = headers.findIndex(h => h.includes('plaza') || h.includes('caseta'));
-                            const idxTarifa = headers.findIndex(h => h.includes('tarifa') || h.includes('importe'));
-                            const idxNRec = headers.findIndex(h => h.includes('recarga'));
-                            const idxMontoRec = headers.findIndex(h => h.includes('monto'));
-                            const idxCat = headers.findIndex(h => h.includes('categoria'));
-                            const idxVeh = headers.findIndex(h => h.includes('vehiculo'));
+                        if (headerIdx !== -1) {
+                            const headers = matrix[headerIdx].map(h => norm(h));
+                            const cViaje = headers.findIndex(h => h === 'viaje');
+                            const cFecha = headers.findIndex(h => h.includes('fecha'));
+                            const cCaseta = headers.findIndex(h => h.includes('plaza') || h.includes('caseta'));
+                            const cTarifa = headers.findIndex(h => h.includes('tarifa') || h.includes('importe'));
+                            const cRecarga = headers.findIndex(h => h.includes('monto'));
 
-                            // Registrar operador si no existe en catálogo
-                            if (operadorHoja && !ops.some(o => normalizarTexto(o.nombre) === normalizarTexto(operadorHoja))) {
-                                ops.push({ nombre: operadorHoja, area: 'IAVE', tag: tagHoja, saldo_inicial: 0 });
+                            if (!ops.some(o => norm(o.nombre) === norm(opHoja))) {
+                                ops.push({ nombre: opHoja, tag: tagHoja, saldo_base: 0 });
                             }
 
-                            let viajeActual = 'IDA';
-                            let bloqueId = 0;
+                            let viajeActual = null;
+                            let tipoActual = 'IDA';
+                            let bloqueNum = 0;
 
-                            for (let r = headerRowIdx + 1; r < rawMatrix.length; r++) {
-                                const row = rawMatrix[r];
+                            for (let r = headerIdx + 1; r < matrix.length; r++) {
+                                const row = matrix[r];
                                 if (!row) continue;
+                                const vTipo = cViaje !== -1 && row[cViaje] ? String(row[cViaje]).toUpperCase().trim() : '';
+                                const fechaStr = cFecha !== -1 && row[cFecha] ? normalizarFechaExcel(row[cFecha]) : '';
+                                const casetaStr = cCaseta !== -1 && row[cCaseta] ? String(row[cCaseta]).trim() : '';
+                                const tarifaVal = cTarifa !== -1 ? parseFloat(row[cTarifa]) : NaN;
+                                const recargaVal = cRecarga !== -1 ? parseFloat(row[cRecarga]) : NaN;
 
-                                const viajeVal = idxViaje !== -1 && row[idxViaje] ? row[idxViaje].toString().toUpperCase().trim() : '';
-                                if (viajeVal === 'IDA' || viajeVal === 'VUELTA') {
-                                    if (viajeVal !== viajeActual || bloqueId === 0) bloqueId++;
-                                    viajeActual = viajeVal;
-                                } else if (bloqueId === 0) {
-                                    bloqueId = 1;
+                                if (!fechaStr && !casetaStr && isNaN(recargaVal)) continue;
+
+                                if (vTipo === 'IDA' || vTipo === 'VUELTA') {
+                                    tipoActual = vTipo;
+                                    bloqueNum++;
+                                    viajeActual = {
+                                        id: `IMP_${opHoja}_${bloqueNum}_${Date.now()}_${r}`,
+                                        operador: opHoja, tag: tagHoja, origen: '', destino: '',
+                                        tipo: tipoActual, fecha: fechaStr, saldoInicial: 0, movimientos: []
+                                    };
+                                    viajes.push(viajeActual);
+                                    agregados++;
+                                } else if (!viajeActual) {
+                                    bloqueNum++;
+                                    viajeActual = {
+                                        id: `IMP_${opHoja}_${bloqueNum}_${Date.now()}_${r}`,
+                                        operador: opHoja, tag: tagHoja, origen: '', destino: '',
+                                        tipo: tipoActual, fecha: fechaStr, saldoInicial: 0, movimientos: []
+                                    };
+                                    viajes.push(viajeActual);
+                                    agregados++;
                                 }
 
-                                const fechaRaw = idxFecha !== -1 ? row[idxFecha] : null;
-                                const casetaRaw = idxCaseta !== -1 && row[idxCaseta] ? row[idxCaseta].toString().trim() : '';
-                                const tarifaRaw = idxTarifa !== -1 ? parseFloat(row[idxTarifa]) : NaN;
-                                const nRecRaw = idxNRec !== -1 && row[idxNRec] !== null ? row[idxNRec].toString().trim() : '';
-                                const montoRecRaw = idxMontoRec !== -1 ? parseFloat(row[idxMontoRec]) : NaN;
-                                const catRaw = idxCat !== -1 && row[idxCat] ? row[idxCat].toString().trim() : '';
-                                const vehRaw = idxVeh !== -1 && row[idxVeh] ? row[idxVeh].toString().trim() : '';
-
-                                if (!fechaRaw && !casetaRaw && isNaN(montoRecRaw)) continue;
-                                const fechaNorm = normalizarFecha(fechaRaw);
-
-                                // Caso 1: Recarga de saldo TAG
-                                if (!isNaN(montoRecRaw) && montoRecRaw > 0) {
-                                    bd.push({
-                                        tipo: 'recarga_tag',
-                                        fecha: fechaNorm,
-                                        operador: operadorHoja,
-                                        num_viaje: bloqueId,
-                                        detalles: `💵 RECARGA TAG #${nRecRaw || '-'} (${tagHoja || '-'}) [${viajeActual}]`,
-                                        valor: `+$${montoRecRaw.toFixed(2)} MXN`,
-                                        monto: montoRecRaw,
-                                        rend: 0,
-                                        tag: tagHoja,
-                                        tipo_iave: viajeActual,
-                                        viaje_bloque: `${operadorHoja}_B${bloqueId}_${viajeActual}`,
-                                        timestamp: new Date().toISOString()
-                                    });
-                                    importados++;
+                                if (!isNaN(recargaVal) && recargaVal > 0) {
+                                    viajeActual.movimientos.push({ tipo: 'recarga', nombre: 'Recarga IAVE', monto: recargaVal, fecha: fechaStr });
                                 }
-
-                                // Caso 2: Cruce de Caseta
-                                if (casetaRaw !== '' && !isNaN(tarifaRaw) && tarifaRaw !== 0) {
-                                    const importePos = Math.abs(tarifaRaw);
-                                    bd.push({
-                                        tipo: 'iave',
-                                        fecha: fechaNorm,
-                                        operador: operadorHoja,
-                                        num_viaje: bloqueId,
-                                        detalles: `[Viaje #${bloqueId} - ${viajeActual}] Caseta: ${casetaRaw} ${catRaw ? '(' + catRaw + ')' : ''}`,
-                                        valor: `$${importePos.toFixed(2)} MXN`,
-                                        monto: importePos,
-                                        rend: 0,
-                                        tag: tagHoja,
-                                        origen_iave: '',
-                                        destino_iave: casetaRaw.toUpperCase(),
-                                        tipo_iave: viajeActual,
-                                        caseta: casetaRaw,
-                                        categoria: catRaw,
-                                        vehiculo: vehRaw,
-                                        viaje_bloque: `${operadorHoja}_B${bloqueId}_${viajeActual}`,
-                                        importe: importePos,
-                                        timestamp: new Date().toISOString()
-                                    });
-                                    importados++;
+                                if (casetaStr && !isNaN(tarifaVal) && tarifaVal !== 0) {
+                                    viajeActual.movimientos.push({ tipo: 'caseta', nombre: casetaStr, monto: Math.abs(tarifaVal), fecha: fechaStr });
+                                    viajeActual.destino = casetaStr;
                                 }
                             }
                         } else {
-                            // FORMATO PLANTILLA ESTÁNDAR
-                            const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { raw: true });
+                            const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { raw: true });
+                            const mapa = {};
                             rows.forEach(r => {
-                                let tipoRaw = normalizarTexto(r.Tipo);
-                                let casetaRutaNorm = normalizarTexto(r.CasetaRuta);
-                                
-                                if (!tipoRaw) {
-                                    if (casetaRutaNorm.includes('abono') || casetaRutaNorm.includes('recarga')) {
-                                        tipoRaw = 'recarga_tag';
-                                    } else if (r.Km && parseFloat(r.Km) > 0) {
-                                        tipoRaw = 'combustible';
-                                    } else {
-                                        tipoRaw = 'iave';
-                                    }
+                                const op = String(r.Operador || sheetName).trim();
+                                const ori = String(r.Origen || '').trim();
+                                const dest = String(r.Destino || '').trim();
+                                const tipo = String(r.Tipo || 'IDA').toUpperCase().trim();
+                                const fStr = normalizarFechaExcel(r.FechaHora);
+                                const clave = `${op}|${ori}|${dest}|${tipo}`;
+                                if (!mapa[clave]) {
+                                    mapa[clave] = {
+                                        id: `IMP_${Date.now()}_${Object.keys(mapa).length}`,
+                                        operador: op, tag: String(r.Tag || ''), origen: ori, destino: dest,
+                                        tipo, fecha: fStr, saldoInicial: parseFloat(r.SaldoInicial) || 0, movimientos: []
+                                    };
+                                    viajes.push(mapa[clave]);
+                                    agregados++;
                                 }
-
-                                let fecha = normalizarFecha(r.FechaHora);
-                                let op = (r.Operador || 'Sin Nombre').toString().trim();
-                                let montoLitros = Math.abs(parseFloat(r.MontoLitros) || 0);
-                                let tipoViajeExcel = (r.TipoViaje || 'IDA').toString().toUpperCase().trim();
-
-                                if (tipoRaw === 'combustible') {
-                                    let km = parseFloat(r.Km) || 0;
-                                    let rend = km > 0 && montoLitros > 0 ? (km / montoLitros).toFixed(2) : 0;
-                                    bd.push({
-                                        tipo: 'combustible', fecha: fecha, operador: op, num_viaje: 1,
-                                        detalles: `L.Diaria: ${r.Origen || 'S/O'} -> ${r.Destino || 'S/D'} (${km} km)`,
-                                        valor: `${montoLitros} L | Rend: ${rend} Km/L`, monto: 0, rend: parseFloat(rend),
-                                        origen: r.Origen || '', destino: r.Destino || '', km: km, timestamp: new Date().toISOString()
-                                    });
-                                    importados++;
-                                } else if (tipoRaw === 'iave' || tipoRaw === 'caseta') {
-                                    bd.push({
-                                        tipo: 'iave', fecha: fecha, operador: op, num_viaje: '-',
-                                        detalles: `[${r.Origen || ''} -> ${r.Destino || ''}] Caseta: ${r.CasetaRuta || 'Caseta'} (${tipoViajeExcel})`,
-                                        valor: `$${montoLitros} MXN`, monto: montoLitros, rend: 0,
-                                        tag: r.Tag || '', origen_iave: (r.Origen || '').toString().toUpperCase(), destino_iave: (r.Destino || r.CasetaRuta || '').toString().toUpperCase(), 
-                                        tipo_iave: tipoViajeExcel, caseta: r.CasetaRuta || '', importe: montoLitros, timestamp: new Date().toISOString()
-                                    });
-                                    importados++;
-                                } else if (tipoRaw === 'recarga_tag' || tipoRaw === 'recarga') {
-                                    bd.push({
-                                        tipo: 'recarga_tag', fecha: fecha, operador: op, num_viaje: '-',
-                                        detalles: `💵 RECARGA TAG (${r.Tag || '-'}) - ${r.CasetaRuta || ''}`,
-                                        valor: `+$${montoLitros} MXN`, monto: montoLitros, rend: 0,
-                                        tag: r.Tag || '', timestamp: new Date().toISOString()
-                                    });
-                                    importados++;
+                                const monto = Math.abs(parseFloat(r.Monto) || 0);
+                                if (r.Caseta && monto > 0) {
+                                    mapa[clave].movimientos.push({ tipo: 'caseta', nombre: String(r.Caseta).trim(), monto, fecha: fStr });
                                 }
                             });
                         }
                     });
 
-                    localStorage.setItem('bd_transporte', JSON.stringify(bd));
-                    localStorage.setItem('bd_operadores', JSON.stringify(ops));
-                    actualizarListasOperadores();
-
-                    statusDiv.style.color = '#27ae60';
-                    statusDiv.innerText = `✅ ¡Éxito! Se importaron ${importados} registros. Ya puedes revisarlos en "🛣️ Viajes IAVE".`;
-                    alert(`✅ ¡Carga Masiva Exitosa! Se agregaron ${importados} registros.`);
-                    fileInput.value = '';
+                    setViajes(viajes);
+                    setOps(ops);
+                    refrescarListas();
+                    renderizarViajes();
+                    renderizarOperadores();
+                    document.getElementById('excel_msg').style.color = '#1e8449';
+                    document.getElementById('excel_msg').textContent = `✅ Se cargaron ${agregados} viaje(s) al historial.`;
+                    inp.value = '';
                 } catch (err) {
-                    console.error(err);
-                    alert('❌ Error al procesar el archivo: ' + err.message);
+                    alert('❌ Error al leer el archivo: ' + err.message);
                 }
             };
-            reader.readAsArrayBuffer(file);
+            reader.readAsArrayBuffer(inp.files[0]);
         }
 
-        // =========================================================================
-        // MOTOR DE CONTROL DE VIAJES IAVE (PRINCIPIO A FIN, SALDOS Y COMPARATIVA)
-        // =========================================================================
-        function detectarCorredorRuta(casetasLista) {
-            const texto = normalizarTexto(casetasLista.join(' '));
-            if (texto.includes('chapala') || texto.includes('ocotlan') || texto.includes('ecuandureo')) {
-                return 'Corredor Occidente (Chapala / Ocotlán)';
-            }
-            if (texto.includes('leon') || texto.includes('puerto interior')) {
-                return 'Corredor Bajío (León / Puerto Interior)';
-            }
-            if (texto.includes('zinapecuaro') || texto.includes('contepec') || texto.includes('la cinta')) {
-                return 'Corredor Michoacán / Arco Norte';
-            }
-            if (texto.includes('chichimequillas') || texto.includes('queretaro') || texto.includes('apaseo') || texto.includes('salamanca')) {
-                return 'Corredor Querétaro / Celaya';
-            }
-            if (texto.includes('acambay') || texto.includes('atlacomulco')) {
-                return 'Corredor Atlacomulco / Acambay';
-            }
-            if (texto.includes('pachuca') || texto.includes('ojo de agua') || texto.includes('revolucion')) {
-                return 'Corredor Pachuca / Circuito Mexiquense';
-            }
-            return 'Corredor Local / Otros Tramos';
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js'));
         }
-
-        function construirViajesIAVE() {
-            const bd = JSON.parse(localStorage.getItem('bd_transporte') || '[]');
-            const ops = JSON.parse(localStorage.getItem('bd_operadores') || '[]');
-
-            // Mapa de saldo base inicial por operador
-            const saldoBaseMap = {};
-            const tagMap = {};
-            ops.forEach(o => {
-                const key = normalizarTexto(o.nombre);
-                saldoBaseMap[key] = parseFloat(o.saldo_inicial) || 0;
-                if (o.tag) tagMap[key] = o.tag;
-            });
-
-            // Filtrar movimientos IAVE (casetas y recargas)
-            const movs = bd.filter(x => x.tipo === 'iave' || x.tipo === 'recarga_tag').map((m, idx) => ({
-                ...m,
-                _idx: idx,
-                _fechaSort: (m.fecha || '').replace('T', ' ')
-            }));
-
-            // Agrupar por operador
-            const porOperador = {};
-            movs.forEach(m => {
-                const opNombre = (m.operador || 'Sin Nombre').trim();
-                const opKey = normalizarTexto(opNombre);
-                if (!porOperador[opKey]) {
-                    porOperador[opKey] = {
-                        operador: opNombre,
-                        opKey: opKey,
-                        tag: m.tag || tagMap[opKey] || '-',
-                        saldoBase: saldoBaseMap[opKey] || 0,
-                        movimientos: []
-                    };
-                }
-                if (m.tag && porOperador[opKey].tag === '-') porOperador[opKey].tag = m.tag;
-                porOperador[opKey].movimientos.push(m);
-            });
-
-            const resumenOperadores = [];
-            const todosLosTramos = [];
-
-            Object.values(porOperador).forEach(opData => {
-                // Ordenar cronológicamente
-                opData.movimientos.sort((a, b) => a._fechaSort.localeCompare(b._fechaSort));
-
-                let saldoCorriente = opData.saldoBase;
-                let totalRecargasOp = 0;
-                let totalCasetasOp = 0;
-                let totalCrucesOp = 0;
-
-                // Agrupar en tramos consecutivos (IDA / VUELTA)
-                const tramos = [];
-                let tramoActual = null;
-                let tipoActual = 'IDA';
-
-                opData.movimientos.forEach((m) => {
-                    const tipoMov = (m.tipo_iave || '').toUpperCase().trim();
-                    const cambioDeTipo = (tipoMov === 'IDA' || tipoMov === 'VUELTA') && tipoMov !== tipoActual;
-                    const cambioDeBloqueExcel = m.viaje_bloque && tramoActual && tramoActual.viaje_bloque && m.viaje_bloque !== tramoActual.viaje_bloque;
-
-                    if (!tramoActual || cambioDeBloqueExcel || (cambioDeTipo && !m.viaje_bloque)) {
-                        if (tipoMov === 'IDA' || tipoMov === 'VUELTA') tipoActual = tipoMov;
-                        tramoActual = {
-                            operador: opData.operador,
-                            opKey: opData.opKey,
-                            tag: opData.tag,
-                            tipo: tipoActual,
-                            viaje_bloque: m.viaje_bloque || '',
-                            fechaInicio: m._fechaSort,
-                            fechaFin: m._fechaSort,
-                            saldoInicial: saldoCorriente,
-                            recargas: 0,
-                            gastoCasetas: 0,
-                            saldoFinal: saldoCorriente,
-                            cruces: 0,
-                            casetas: []
-                        };
-                        tramos.push(tramoActual);
-                    }
-
-                    tramoActual.fechaFin = m._fechaSort;
-                    const monto = Math.abs(parseFloat(m.monto) || 0);
-
-                    if (m.tipo === 'recarga_tag') {
-                        tramoActual.recargas += monto;
-                        saldoCorriente += monto;
-                        totalRecargasOp += monto;
-                    } else if (m.tipo === 'iave') {
-                        tramoActual.gastoCasetas += monto;
-                        tramoActual.cruces += 1;
-                        if (m.caseta) tramoActual.casetas.push(m.caseta.trim());
-                        saldoCorriente -= monto;
-                        totalCasetasOp += monto;
-                        totalCrucesOp += 1;
-                    }
-                    tramoActual.saldoFinal = saldoCorriente;
-                });
-
-                tramos.forEach((t, i) => {
-                    t.numTramo = i + 1;
-                    t.corredor = detectarCorredorRuta(t.casetas);
-                    todosLosTramos.push(t);
-                });
-
-                resumenOperadores.push({
-                    operador: opData.operador,
-                    opKey: opData.opKey,
-                    tag: opData.tag,
-                    saldoBase: opData.saldoBase,
-                    totalRecargas: totalRecargasOp,
-                    totalViajes: tramos.length,
-                    totalCruces: totalCrucesOp,
-                    totalCasetas: totalCasetasOp,
-                    saldoFinal: saldoCorriente
-                });
-            });
-
-            return { resumenOperadores, todosLosTramos };
-        }
-
-        function actualizarSaldoBaseOperador(nombreOp, nuevoSaldo) {
-            let ops = JSON.parse(localStorage.getItem('bd_operadores') || '[]');
-            const key = normalizarTexto(nombreOp);
-            const val = parseFloat(nuevoSaldo) || 0;
-            let encontrado = ops.find(o => normalizarTexto(o.nombre) === key);
-            if (encontrado) {
-                encontrado.saldo_inicial = val;
-            } else {
-                ops.push({ nombre: nombreOp, area: 'IAVE', tag: '', saldo_inicial: val });
-            }
-            localStorage.setItem('bd_operadores', JSON.stringify(ops));
-            renderizarControlViajesIAVE();
-        }
-
-        function renderizarControlViajesIAVE() {
-            const { resumenOperadores, todosLosTramos } = construirViajesIAVE();
-            const modoAgrupacion = document.getElementById('viaje_modo_agrupacion').value;
-            const opFiltro = normalizarTexto(document.getElementById('viaje_op_filtro').value);
-            const corredorSelect = document.getElementById('viaje_corredor_filtro');
-            const corredorActual = corredorSelect.value;
-            const fInicio = document.getElementById('viaje_fecha_inicio').value;
-            const fFin = document.getElementById('viaje_fecha_fin').value;
-
-            // Poblar selector de corredores dinámicamente
-            const corredoresUnicos = [...new Set(todosLosTramos.map(t => t.corredor))].sort();
-            corredorSelect.innerHTML = '<option value="TODOS">Todos los corredores</option>';
-            corredoresUnicos.forEach(c => {
-                const sel = c === corredorActual ? 'selected' : '';
-                corredorSelect.innerHTML += `<option value="${c}" ${sel}>${c}</option>`;
-            });
-            const corredorFiltro = corredorSelect.value;
-
-            // 1. Renderizar tabla de Saldos por Operador
-            const tbSaldos = document.querySelector('#tabla-saldos-operadores tbody');
-            tbSaldos.innerHTML = '';
-            if (resumenOperadores.length === 0) {
-                tbSaldos.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#777;">No hay registros IAVE cargados aún. Importa tu Excel o registra casetas/recargas.</td></tr>';
-            } else {
-                resumenOperadores.forEach(op => {
-                    const claseSaldo = op.saldoFinal >= 0 ? 'saldo-pos' : 'saldo-neg';
-                    tbSaldos.innerHTML += `<tr>
-                        <td><b>${op.operador}</b></td>
-                        <td>${op.tag}</td>
-                        <td><input type="number" step="0.01" value="${op.saldoBase}" style="width:95px; padding:4px;" onchange="actualizarSaldoBaseOperador('${op.operador}', this.value)"></td>
-                        <td style="color:#16a085;">+${formatoMoneda(op.totalRecargas)}</td>
-                        <td>${op.totalViajes}</td>
-                        <td>${op.totalCruces}</td>
-                        <td style="color:#c0392b;"><b>${formatoMoneda(op.totalCasetas)}</b></td>
-                        <td class="${claseSaldo}">${formatoMoneda(op.saldoFinal)}</td>
-                    </tr>`;
-                });
-            }
-
-            // Agrupar IDA + VUELTA en viaje redondo si el usuario eligió modo REDONDO
-            let viajesMostrados = [];
-            if (modoAgrupacion === 'TRAMO') {
-                viajesMostrados = todosLosTramos.map(t => ({ ...t }));
-            } else {
-                // Agrupar por operador pares consecutivos IDA -> VUELTA
-                const porOp = {};
-                todosLosTramos.forEach(t => {
-                    if (!porOp[t.opKey]) porOp[t.opKey] = [];
-                    porOp[t.opKey].push(t);
-                });
-                Object.values(porOp).forEach(lista => {
-                    let i = 0;
-                    let numRedondo = 1;
-                    while (i < lista.length) {
-                        const actual = lista[i];
-                        const sig = lista[i + 1];
-                        if (actual.tipo === 'IDA' && sig && sig.tipo === 'VUELTA') {
-                            const casetasUnidas = [...actual.casetas, ...sig.casetas];
-                            viajesMostrados.push({
-                                numTramo: numRedondo++,
-                                operador: actual.operador,
-                                opKey: actual.opKey,
-                                tag: actual.tag,
-                                tipo: 'REDONDO (IDA+VUELTA)',
-                                corredor: actual.corredor !== 'Corredor Local / Otros Tramos' ? actual.corredor : sig.corredor,
-                                fechaInicio: actual.fechaInicio,
-                                fechaFin: sig.fechaFin,
-                                saldoInicial: actual.saldoInicial,
-                                recargas: actual.recargas + sig.recargas,
-                                gastoCasetas: actual.gastoCasetas + sig.gastoCasetas,
-                                saldoFinal: sig.saldoFinal,
-                                cruces: actual.cruces + sig.cruces,
-                                casetas: casetasUnidas
-                            });
-                            i += 2;
-                        } else {
-                            viajesMostrados.push({ ...actual, numTramo: numRedondo++ });
-                            i += 1;
-                        }
-                    }
-                });
-            }
-
-            // Aplicar filtros de operador, corredor y fechas
-            const viajesFiltrados = viajesMostrados.filter(v => {
-                if (v.cruces === 0 && v.recargas === 0) return false;
-                const matchOp = !opFiltro || v.opKey.includes(opFiltro);
-                const matchCorredor = corredorFiltro === 'TODOS' || v.corredor === corredorFiltro;
-                const fIniViaje = (v.fechaInicio || '').substring(0, 10);
-                const matchFI = !fInicio || fIniViaje >= fInicio;
-                const matchFF = !fFin || fIniViaje <= fFin;
-                return matchOp && matchCorredor && matchFI && matchFF;
-            });
-
-            // 2. Construir Comparativa entre Operadores por Corredor y Tipo
-            const gruposComp = {};
-            viajesFiltrados.filter(v => v.cruces > 0).forEach(v => {
-                const claveGrupo = `${v.corredor}|||${v.tipo}`;
-                if (!gruposComp[claveGrupo]) {
-                    gruposComp[claveGrupo] = { corredor: v.corredor, tipo: v.tipo, operadores: {} };
-                }
-                if (!gruposComp[claveGrupo].operadores[v.operador]) {
-                    gruposComp[claveGrupo].operadores[v.operador] = {
-                        operador: v.operador,
-                        viajes: 0,
-                        totalCasetasNum: 0,
-                        totalGasto: 0,
-                        minGasto: Infinity,
-                        maxGasto: -Infinity
-                    };
-                }
-                const est = gruposComp[claveGrupo].operadores[v.operador];
-                est.viajes += 1;
-                est.totalCasetasNum += v.cruces;
-                est.totalGasto += v.gastoCasetas;
-                if (v.gastoCasetas < est.minGasto) est.minGasto = v.gastoCasetas;
-                if (v.gastoCasetas > est.maxGasto) est.maxGasto = v.gastoCasetas;
-            });
-
-            const tbComp = document.querySelector('#tabla-comparativa-corredores tbody');
-            tbComp.innerHTML = '';
-            const filasComp = [];
-            Object.values(gruposComp).forEach(g => {
-                const listaOps = Object.values(g.operadores).map(o => ({
-                    ...o,
-                    promGasto: o.totalGasto / o.viajes,
-                    promCasetas: o.totalCasetasNum / o.viajes
-                }));
-                const menorProm = Math.min(...listaOps.map(x => x.promGasto));
-                const mayorProm = Math.max(...listaOps.map(x => x.promGasto));
-                listaOps.sort((a, b) => b.promGasto - a.promGasto);
-
-                listaOps.forEach(o => {
-                    const diff = o.promGasto - menorProm;
-                    const esMasCaro = listaOps.length > 1 && o.promGasto === mayorProm;
-                    const esMasBarato = listaOps.length > 1 && o.promGasto === menorProm;
-                    let etiqueta = '';
-                    if (esMasCaro) etiqueta = ' <span style="background:#fadbd8; color:#922b21; padding:1px 5px; border-radius:3px; font-size:9px;">⬆ Mayor gasto</span>';
-                    if (esMasBarato) etiqueta = ' <span style="background:#d4efdf; color:#1e8449; padding:1px 5px; border-radius:3px; font-size:9px;">⬇ Menor gasto</span>';
-
-                    filasComp.push(`<tr>
-                        <td><span class="badge-corredor">${g.corredor}</span></td>
-                        <td><b>${g.tipo}</b></td>
-                        <td><b>${o.operador}</b>${etiqueta}</td>
-                        <td>${o.viajes}</td>
-                        <td>${o.promCasetas.toFixed(1)}</td>
-                        <td><b>${formatoMoneda(o.promGasto)}</b></td>
-                        <td>${formatoMoneda(o.minGasto)}</td>
-                        <td>${formatoMoneda(o.maxGasto)}</td>
-                        <td style="color:${diff > 0 ? '#c0392b' : '#1e8449'}; font-weight:bold;">${diff > 0 ? '+' + formatoMoneda(diff) : '$0.00 (Base)'}</td>
-                    </tr>`);
-                });
-            });
-            tbComp.innerHTML = filasComp.length > 0 ? filasComp.join('') : '<tr><td colspan="9" style="text-align:center; color:#777;">Sin datos suficientes para comparar en este filtro.</td></tr>';
-
-            // 3. Renderizar Bitácora Detallada de Viajes de Principio a Fin
-            const tbDetalle = document.querySelector('#tabla-viajes-detalle tbody');
-            tbDetalle.innerHTML = '';
-            if (viajesFiltrados.length === 0) {
-                tbDetalle.innerHTML = '<tr><td colspan="10" style="text-align:center; color:#777;">No hay viajes que coincidan con los filtros seleccionados.</td></tr>';
-            } else {
-                viajesFiltrados.forEach(v => {
-                    let badgeClase = 'badge-ida';
-                    if (v.tipo.includes('VUELTA')) badgeClase = 'badge-vuelta';
-                    if (v.tipo.includes('REDONDO')) badgeClase = 'badge-redondo';
-                    const claseIni = v.saldoInicial >= 0 ? 'saldo-pos' : 'saldo-neg';
-                    const claseFin = v.saldoFinal >= 0 ? 'saldo-pos' : 'saldo-neg';
-                    const rutaSecuencia = v.casetas.length > 0 ? v.casetas.join(' ➔ ') : '<i>Solo recarga de saldo</i>';
-
-                    tbDetalle.innerHTML += `<tr>
-                        <td><b>${v.numTramo}</b></td>
-                        <td><b>${v.operador}</b></td>
-                        <td><span class="${badgeClase}">${v.tipo}</span></td>
-                        <td><span class="badge-corredor">${v.corredor}</span></td>
-                        <td style="font-size:10px;"><b>Ini:</b> ${v.fechaInicio}<br><b>Fin:</b> ${v.fechaFin}</td>
-                        <td class="${claseIni}">${formatoMoneda(v.saldoInicial)}</td>
-                        <td style="color:#16a085;">${v.recargas > 0 ? '+' + formatoMoneda(v.recargas) : '$0.00'}</td>
-                        <td style="color:#c0392b;"><b>-${formatoMoneda(v.gastoCasetas)}</b> <small>(${v.cruces})</small></td>
-                        <td class="${claseFin}">${formatoMoneda(v.saldoFinal)}</td>
-                        <td class="casetas-list">${rutaSecuencia}</td>
-                    </tr>`;
-                });
-            }
-        }
-
-        function descargarPDFViajesIAVE() {
-            const elem = document.getElementById('area-viajes-iave-pdf');
-            html2pdf().set({
-                margin: 6,
-                filename: 'Control_Viajes_IAVE_Operadores.pdf',
-                jsPDF: { orientation: 'landscape', format: 'letter' }
-            }).from(elem).save();
-        }
-
-        function cotizarPorOrigenDestino() {
-            const origenBusq = normalizarTexto(document.getElementById('est_iave_origen').value);
-            const destinoBusq = normalizarTexto(document.getElementById('est_iave_destino').value);
-            const opBusq = normalizarTexto(document.getElementById('est_iave_op').value);
-
-            if (!origenBusq && !destinoBusq) {
-                alert('⚠️ Ingresa al menos un Origen o un Destino para cotizar.');
-                return;
-            }
-
-            let bd = JSON.parse(localStorage.getItem('bd_transporte') || '[]');
-            let casetasCoincidentes = bd.filter(i => {
-                if (i.tipo !== 'iave') return false;
-                let textOrigen = normalizarTexto(i.origen_iave);
-                let textDestino = normalizarTexto(i.destino_iave);
-                let textCaseta = normalizarTexto(i.caseta);
-                let textDetalles = normalizarTexto(i.detalles);
-                let textOp = normalizarTexto(i.operador);
-
-                let matchOp = !opBusq || textOp.includes(opBusq);
-                let matchOrigen = !origenBusq || textOrigen.includes(origenBusq) || textDetalles.includes(origenBusq);
-                let matchDestino = !destinoBusq || textDestino.includes(destinoBusq) || textCaseta.includes(destinoBusq) || textDetalles.includes(destinoBusq);
-
-                return matchOp && matchOrigen && matchDestino;
-            });
-
-            if (casetasCoincidentes.length === 0) {
-                alert('ℹ️ No se encontraron casetas registradas con ese Origen/Destino.');
-                document.getElementById('resultado-estimador-iave').style.display = 'none';
-                return;
-            }
-
-            let sumaIda = 0, sumaVuelta = 0;
-            casetasCoincidentes.forEach(c => {
-                let tipoV = (c.tipo_iave || 'IDA').toUpperCase();
-                let monto = parseFloat(c.monto) || 0;
-                if (tipoV.includes('VUELTA')) sumaVuelta += monto;
-                else sumaIda += monto;
-            });
-
-            if (sumaVuelta === 0) sumaVuelta = sumaIda;
-            let totalRedondo = sumaIda + sumaVuelta;
-
-            document.getElementById('res_ruta_nombre').innerText = `${(document.getElementById('est_iave_origen').value || 'Origen').toUpperCase()} ➔ ${(document.getElementById('est_iave_destino').value || 'Destino').toUpperCase()}`;
-            document.getElementById('res_costo_ida').innerText = `$${sumaIda.toFixed(2)} MXN`;
-            document.getElementById('res_costo_vuelta').innerText = `$${sumaVuelta.toFixed(2)} MXN`;
-            document.getElementById('res_costo_total').innerText = `$${totalRedondo.toFixed(2)} MXN`;
-
-            let tb = document.querySelector('#tabla-casetas-ruta tbody');
-            tb.innerHTML = '';
-            casetasCoincidentes.forEach(c => {
-                tb.innerHTML += `<tr><td>${c.caseta || c.destino_iave || 'Caseta'}</td><td><b>${c.tipo_iave || 'IDA'}</b></td><td>${c.operador}</td><td>$${(parseFloat(c.monto) || 0).toFixed(2)} MXN</td></tr>`;
-            });
-            document.getElementById('resultado-estimador-iave').style.display = 'block';
-        }
-
-        // ACTUALIZAR GRÁFICAS Y KPIS CON FILTROS INDIVIDUALES
-        function actualizarGraficas() {
-            let bd = JSON.parse(localStorage.getItem('bd_transporte') || '[]');
-            let opBusq = normalizarTexto(document.getElementById('graf_operador').value);
-            let areaSel = document.getElementById('graf_area').value;
-            let gI = document.getElementById('graf_inicio').value;
-            let gF = document.getElementById('graf_fin').value;
-
-            let textoFiltro = `Filtro: ${document.getElementById('graf_operador').value || 'TODOS LOS OPERADORES'} | Área: ${areaSel}`;
-            document.getElementById('pdf_subtitulo_filtro').innerText = textoFiltro;
-
-            let oP = {}, oR = {};
-            let totalMontoCasetas = 0, countCasetas = 0, totalLitrosDiesel = 0;
-            let fechasValidViajes = [];
-
-            bd.forEach(i => {
-                let matchOp = !opBusq || normalizarTexto(i.operador).includes(opBusq);
-                let matchFecha = (!gI || i.fecha >= gI) && (!gF || i.fecha <= gF);
-
-                if (matchOp && matchFecha) {
-                    if (i.tipo === 'iave' && (areaSel === 'AMBOS' || areaSel === 'IAVE')) {
-                        let monto = parseFloat(i.monto) || 0;
-                        oP[i.operador] = (oP[i.operador] || 0) + monto;
-                        totalMontoCasetas += monto;
-                        countCasetas += 1;
-                        if (i.fecha) fechasValidViajes.push(new Date(i.fecha));
-                    } else if (i.tipo === 'combustible' && (areaSel === 'AMBOS' || areaSel === 'COMBUSTIBLE')) {
-                        if (i.rend > 0) oR[i.operador] = i.rend;
-                        let s = (i.valor || '').split('L');
-                        if (s.length > 0) totalLitrosDiesel += parseFloat(s[0]) || 0;
-                    }
-                }
-            });
-
-            document.getElementById('seccion_grafica_iave').style.display = (areaSel === 'AMBOS' || areaSel === 'IAVE') ? 'block' : 'none';
-            document.getElementById('seccion_grafica_combustible').style.display = (areaSel === 'AMBOS' || areaSel === 'COMBUSTIBLE') ? 'block' : 'none';
-
-            let horasTotales = 0;
-            if (fechasValidViajes.length > 1) {
-                fechasValidViajes.sort((a, b) => a - b);
-                horasTotales = Math.round((fechasValidViajes[fechasValidViajes.length - 1] - fechasValidViajes[0]) / (1000 * 60 * 60));
-            }
-
-            document.getElementById('kpi_horas_viaje').innerText = `${horasTotales} hrs`;
-            document.getElementById('kpi_monto_casetas').innerText = `$${totalMontoCasetas.toFixed(2)} MXN`;
-            document.getElementById('kpi_litros_diesel').innerText = `${totalLitrosDiesel.toFixed(1)} L`;
-            document.getElementById('kpi_costo_prom_caseta').innerText = `$${countCasetas > 0 ? (totalMontoCasetas / countCasetas).toFixed(2) : 0} MXN`;
-
-            if (areaSel === 'AMBOS' || areaSel === 'IAVE') {
-                if (myChartPeajes) myChartPeajes.destroy();
-                myChartPeajes = new Chart(document.getElementById('chartPeajes').getContext('2d'), {
-                    type: 'bar',
-                    data: { labels: Object.keys(oP), datasets: [{ label: 'Casetas ($)', data: Object.values(oP), backgroundColor: '#1e3c72' }] },
-                    options: { responsive: true, maintainAspectRatio: false }
-                });
-            }
-
-            if (areaSel === 'AMBOS' || areaSel === 'COMBUSTIBLE') {
-                if (myChartRend) myChartRend.destroy();
-                myChartRend = new Chart(document.getElementById('chartRendimiento').getContext('2d'), {
-                    type: 'bar',
-                    data: { labels: Object.keys(oR), datasets: [{ label: 'Rendimiento (Km/L)', data: Object.values(oR), backgroundColor: '#2ecc71' }] },
-                    options: { responsive: true, maintainAspectRatio: false }
-                });
-            }
-        }
-
-        function descargarPDFGraficas() { 
-            html2pdf().set({ margin: 8, filename: 'Reporte_Ejecutivo_Flota.pdf' }).from(document.getElementById('area-graficas-pdf')).save(); 
-        }
-
-        function ordenarHistorial(columna) {
-            if (historialOrdenActual.columna === columna) {
-                historialOrdenActual.ascendente = !historialOrdenActual.ascendente;
-            } else {
-                historialOrdenActual.columna = columna;
-                historialOrdenActual.ascendente = true;
-            }
-
-            document.getElementById('sort_fecha').innerText = '⇅';
-            document.getElementById('sort_tipo').innerText = '⇅';
-            document.getElementById('sort_operador').innerText = '⇅';
-            document.getElementById('sort_monto').innerText = '⇅';
-
-            let elem = document.getElementById(`sort_${columna}`);
-            if (elem) elem.innerText = historialOrdenActual.ascendente ? '⬆️' : '⬇️';
-
-            filtrarHistorial();
-        }
-
-        function cargarHistorial() {
-            filtrarHistorial();
-        }
-
-        function renderTabla(datos) {
-            let bdOriginal = JSON.parse(localStorage.getItem('bd_transporte') || '[]');
-            let tb = document.querySelector('#tabla-historial tbody'); 
-            tb.innerHTML = '';
-            document.getElementById('sel-todos').checked = false;
-            
-            datos.forEach((d) => {
-                let realIdx = bdOriginal.indexOf(d);
-                tb.innerHTML += `<tr>
-                    <td style="text-align: center;"><input type="checkbox" class="chk-item" data-index="${realIdx}"></td>
-                    <td>${d.fecha}</td>
-                    <td><b>${d.tipo.toUpperCase()}</b></td>
-                    <td>${d.operador}</td>
-                    <td>${d.detalles}</td>
-                    <td>${d.valor}</td>
-                    <td><button class="btn-action btn-delete" onclick="eliminarRegistro(${realIdx})">🗑️</button></td>
-                </tr>`;
-            });
-        }
-
-        function filtrarHistorial() {
-            let op = normalizarTexto(document.getElementById('filtro_operador').value);
-            let i = document.getElementById('filtro_inicio').value;
-            let f = document.getElementById('filtro_fin').value;
-            let bd = JSON.parse(localStorage.getItem('bd_transporte') || '[]');
-            let fD = bd.filter(x => (!op || normalizarTexto(x.operador).includes(op)) && (!i || x.fecha >= i) && (!f || x.fecha <= f));
-            fD.sort((a, b) => {
-                let valA = a[historialOrdenActual.columna] || '';
-                let valB = b[historialOrdenActual.columna] || '';
-                if (historialOrdenActual.columna === 'monto') {
-                    valA = parseFloat(a.monto) || 0;
-                    valB = parseFloat(b.monto) || 0;
-                }
-                if (valA < valB) return historialOrdenActual.ascendente ? -1 : 1;
-                if (valA > valB) return historialOrdenActual.ascendente ? 1 : -1;
-                return 0;
-            });
-            renderTabla(fD);
-        }
-
-        function seleccionarTodos(checkboxMaster) {
-            document.querySelectorAll('.chk-item').forEach(chk => chk.checked = checkboxMaster.checked);
-        }
-
-        function eliminarRegistro(idx) {
-            if (idx < 0) return;
-            let bd = JSON.parse(localStorage.getItem('bd_transporte') || '[]');
-            bd.splice(idx, 1);
-            localStorage.setItem('bd_transporte', JSON.stringify(bd));
-            filtrarHistorial();
-        }
-
-        function eliminarSeleccionados() {
-            const seleccionados = Array.from(document.querySelectorAll('.chk-item:checked'))
-                .map(chk => parseInt(chk.getAttribute('data-index'), 10))
-                .filter(idx => !isNaN(idx) && idx >= 0)
-                .sort((a, b) => b - a);
-            if (seleccionados.length === 0) {
-                alert('⚠️ Selecciona al menos un registro para eliminar.');
-                return;
-            }
-            if (!confirm(`¿Eliminar ${seleccionados.length} registros seleccionados?`)) return;
-            let bd = JSON.parse(localStorage.getItem('bd_transporte') || '[]');
-            seleccionados.forEach(idx => bd.splice(idx, 1));
-            localStorage.setItem('bd_transporte', JSON.stringify(bd));
-            filtrarHistorial();
-        }
-
-        function guardarRecargaTAG() {
-            const op = document.getElementById('rec_operador').value.trim();
-            const tag = document.getElementById('rec_tag').value.trim();
-            const fechahora = document.getElementById('rec_fechahora').value;
-            const monto = parseFloat(document.getElementById('rec_monto').value) || 0;
-            const folio = document.getElementById('rec_folio').value.trim();
-            if (!op || !fechahora || monto <= 0) { alert('⚠️ Faltan datos.'); return; }
-            let bd = JSON.parse(localStorage.getItem('bd_transporte') || '[]');
-            bd.push({
-                tipo: 'recarga_tag', fecha: fechahora.replace('T', ' '), operador: op, num_viaje: '-',
-                detalles: `💵 RECARGA TAG ${folio ? '#' + folio + ' ' : ''}${tag ? '(' + tag + ')' : ''}`,
-                valor: `+$${monto.toFixed(2)} MXN`, monto: monto, rend: 0, tag: tag, timestamp: new Date().toISOString()
-            });
-            localStorage.setItem('bd_transporte', JSON.stringify(bd));
-            document.getElementById('rec_monto').value = '';
-            document.getElementById('rec_folio').value = '';
-            alert('✅ Recarga registrada.');
-        }
-
-        function autocompletarTagRecarga() {
-            let ops = JSON.parse(localStorage.getItem('bd_operadores') || '[]');
-            let opInput = normalizarTexto(document.getElementById('rec_operador').value);
-            let c = ops.find(o => normalizarTexto(o.nombre) === opInput);
-            if (c && c.tag) document.getElementById('rec_tag').value = c.tag;
-        }
-
-        function estimarRutaCombustible() {
-            const opInput = normalizarTexto(document.getElementById('est_fuel_op').value);
-            const origenInput = normalizarTexto(document.getElementById('est_fuel_origen').value);
-            const destinoInput = normalizarTexto(document.getElementById('est_fuel_destino').value);
-            const mesSel = document.getElementById('est_fuel_mes').value;
-            const precioLitro = parseFloat(document.getElementById('est_fuel_precio').value) || 24.50;
-
-            let bd = JSON.parse(localStorage.getItem('bd_transporte') || '[]');
-            let vC = bd.filter(i => {
-                if (i.tipo !== 'combustible') return false;
-                let matchOp = !opInput || normalizarTexto(i.operador).includes(opInput);
-                let matchOrigen = !origenInput || normalizarTexto(i.origen).includes(origenInput) || normalizarTexto(i.detalles).includes(origenInput);
-                let matchDestino = !destinoInput || normalizarTexto(i.destino).includes(destinoInput) || normalizarTexto(i.detalles).includes(destinoInput);
-                let matchMes = !mesSel || (i.fecha && i.fecha.startsWith(mesSel));
-                return matchOp && matchOrigen && matchDestino && matchMes;
-            });
-
-            if (vC.length === 0) { alert('ℹ️ Sin registros coincidentes.'); return; }
-            let sK = 0, sL = 0;
-            vC.forEach(v => { sK += parseFloat(v.km) || 0; let s = (v.valor || '').split('L'); if(s.length>0) sL += parseFloat(s[0])||0; });
-            let pL = (sL/vC.length).toFixed(1);
-            document.getElementById('res_est_fuel_ruta').innerText = `${document.getElementById('est_fuel_origen').value.toUpperCase()} -> ${document.getElementById('est_fuel_destino').value.toUpperCase()}`;
-            document.getElementById('res_est_fuel_litros').innerText = `${pL} L`;
-            document.getElementById('res_est_fuel_costo').innerText = `$${(pL * precioLitro).toFixed(2)} MXN`;
-            document.getElementById('resultado-estimador-fuel').style.display = 'block';
-        }
-
-        function calcularCierreMensualCombustible() {
-            const opB = normalizarTexto(document.getElementById('cierre_fuel_operador').value);
-            const mS = document.getElementById('cierre_fuel_mes').value;
-            let bd = JSON.parse(localStorage.getItem('bd_transporte') || '[]');
-            let rF = bd.filter(i => i.tipo === 'combustible' && normalizarTexto(i.operador).includes(opB) && i.fecha.startsWith(mS));
-            if (rF.length === 0) { alert('ℹ️ Sin registros.'); return; }
-            let tK = 0, tL = 0;
-            rF.forEach(r => { tK += parseFloat(r.km)||0; let s = (r.valor||'').split('L'); if(s.length>0) tL += parseFloat(s[0])||0; });
-            datosResumenFuelActual = { op: document.getElementById('cierre_fuel_operador').value.toUpperCase(), totalKm: tK, totalLitros: tL, rendPromedio: tK>0&&tL>0?(tK/tL).toFixed(2):0, registros: rF, mes: mS };
-            document.getElementById('res_fuel_km').innerText = `${tK.toFixed(1)}`;
-            document.getElementById('res_fuel_litros').innerText = `${tL.toFixed(1)}`;
-            document.getElementById('res_fuel_rend').innerText = `${datosResumenFuelActual.rendPromedio} Km/L`;
-            document.getElementById('resultado-cierre-fuel').style.display = 'block';
-        }
-
-        function calcularCierreCuentaIave() {
-            const opB = normalizarTexto(document.getElementById('cierre_operador').value);
-            const fI = document.getElementById('cierre_inicio').value.replace('T', ' ');
-            const fF = document.getElementById('cierre_fin').value.replace('T', ' ');
-            let bd = JSON.parse(localStorage.getItem('bd_transporte') || '[]');
-            let cF = bd.filter(i => i.tipo === 'iave' && normalizarTexto(i.operador).includes(opB) && (!fI || i.fecha >= fI) && (!fF || i.fecha <= fF));
-            let rF = bd.filter(i => i.tipo === 'recarga_tag' && normalizarTexto(i.operador).includes(opB) && (!fI || i.fecha >= fI) && (!fF || i.fecha <= fF));
-            let sGC = cF.reduce((a,c)=>a+(parseFloat(c.monto)||0),0);
-            let sTR = rF.reduce((a,c)=>a+(parseFloat(c.monto)||0),0);
-            let bN = sTR - sGC;
-            datosCierreIaveActual = { op: document.getElementById('cierre_operador').value.toUpperCase(), sumaGastoCasetas: sGC, sumaTotalRecargas: sTR, balanceNeto: bN, casetas: cF, recargas: rF };
-            document.getElementById('res_recargas').innerText = `$${sTR.toFixed(2)}`;
-            document.getElementById('res_monto').innerText = `$${sGC.toFixed(2)}`;
-            let eB = document.getElementById('res_balance');
-            eB.innerText = `$${bN.toFixed(2)} MXN`; eB.style.color = bN >= 0 ? '#27ae60' : '#e74c3c';
-            document.getElementById('resultado-cierre').style.display = 'block';
-        }
-
-        function generarPDFCierreIave() {
-            if (!datosCierreIaveActual) return;
-            let ar = document.getElementById('reporte-pdf-area'), c = document.getElementById('contenido-pdf');
-            c.innerHTML = `<h2>AUDITORÍA IAVE - ${datosCierreIaveActual.op}</h2><p><b>Recargas:</b> $${datosCierreIaveActual.sumaTotalRecargas.toFixed(2)} | <b>Gastos:</b> $${datosCierreIaveActual.sumaGastoCasetas.toFixed(2)} | <b>Balance:</b> $${datosCierreIaveActual.balanceNeto.toFixed(2)}</p>`;
-            ar.style.display = 'block';
-            html2pdf().set({ margin: 10 }).from(ar).save().then(() => ar.style.display = 'none');
-        }
-
-        function generarPDFResumenFuel() {
-            if (!datosResumenFuelActual) return;
-            let ar = document.getElementById('reporte-pdf-area'), c = document.getElementById('contenido-pdf');
-            c.innerHTML = `<h2>COMBUSTIBLE - ${datosResumenFuelActual.op}</h2><p><b>Km:</b> ${datosResumenFuelActual.totalKm} | <b>Litros:</b> ${datosResumenFuelActual.totalLitros} | <b>Rendimiento:</b> ${datosResumenFuelActual.rendPromedio} Km/L</p>`;
-            ar.style.display = 'block';
-            html2pdf().set({ margin: 10 }).from(ar).save().then(() => ar.style.display = 'none');
-        }
-
-        function guardarOperador() {
-            let nom = document.getElementById('op_nombre').value.trim();
-            if(!nom) { alert('⚠️ Ingresa nombre.'); return; }
-            let ops = JSON.parse(localStorage.getItem('bd_operadores')||'[]');
-            ops.push({
-                nombre: nom,
-                area: document.getElementById('op_area').value,
-                tag: document.getElementById('op_tag').value.trim(),
-                saldo_inicial: parseFloat(document.getElementById('op_saldo_inicial').value) || 0
-            });
-            localStorage.setItem('bd_operadores', JSON.stringify(ops));
-            document.getElementById('op_nombre').value='';
-            document.getElementById('op_tag').value='';
-            document.getElementById('op_saldo_inicial').value='0';
-            cargarTablaOperadores(); actualizarListasOperadores(); alert('✅ Operador guardado.');
-        }
-
-        function cargarTablaOperadores() {
-            let ops = JSON.parse(localStorage.getItem('bd_operadores')||'[]');
-            let tb = document.querySelector('#tabla-operadores tbody'); tb.innerHTML='';
-            ops.forEach((o, i) => {
-                tb.innerHTML += `<tr>
-                    <td><b>${o.nombre}</b></td>
-                    <td>${o.area}</td>
-                    <td>${o.tag||'-'}</td>
-                    <td>${formatoMoneda(o.saldo_inicial || 0)}</td>
-                    <td><button class="btn-action btn-delete" onclick="eliminarOp(${i})">🗑️</button></td>
-                </tr>`;
-            });
-        }
-
-        function eliminarOp(i) {
-            let ops = JSON.parse(localStorage.getItem('bd_operadores')||'[]');
-            ops.splice(i,1); localStorage.setItem('bd_operadores', JSON.stringify(ops)); cargarTablaOperadores(); actualizarListasOperadores();
-        }
-
-        function actualizarListasOperadores() {
-            let ops = JSON.parse(localStorage.getItem('bd_operadores')||'[]');
-            let lC = document.getElementById('lista-operadores-combustible'), lI = document.getElementById('lista-operadores-iave'), lT = document.getElementById('lista-operadores-todos');
-            lC.innerHTML=''; lI.innerHTML=''; lT.innerHTML='';
-            ops.forEach(o => {
-                let opt = `<option value="${o.nombre}">`; lT.innerHTML += opt;
-                if(o.area==='Combustible'||o.area==='Ambos') lC.innerHTML += opt;
-                if(o.area==='IAVE'||o.area==='Ambos') lI.innerHTML += opt;
-            });
-        }
-
-        function autocompletarTagOperador() {
-            let ops = JSON.parse(localStorage.getItem('bd_operadores')||'[]');
-            let opInput = normalizarTexto(document.getElementById('i_operador').value);
-            let c = ops.find(o => normalizarTexto(o.nombre) === opInput);
-            if(c && c.tag) document.getElementById('i_tag').value = c.tag;
-        }
-
-        function calcularNumeroViajeAuto() {
-            let opI = normalizarTexto(document.getElementById('f_operador').value), fI = document.getElementById('f_fecha').value;
-            if(!fI||!opI) return;
-            let bd = JSON.parse(localStorage.getItem('bd_transporte')||'[]');
-            let vM = bd.filter(i => i.tipo==='combustible' && normalizarTexto(i.operador)===opI && i.fecha.startsWith(fI.substring(0,7)));
-            document.getElementById('f_viaje').value = vM.length === 0 ? 1 : Math.max(...vM.map(v => parseInt(v.num_viaje||0, 10))) + 1;
-        }
-
-        function calcCombustible() {
-            let t1i = parseFloat(document.getElementById('t1_i').value)||0, t2i = parseFloat(document.getElementById('t2_i').value)||0;
-            let carg = parseFloat(document.getElementById('l_cargados').value)||0;
-            let t1f = parseFloat(document.getElementById('t1_f').value)||0, t2f = parseFloat(document.getElementById('t2_f').value)||0;
-            let km = parseFloat(document.getElementById('f_km').value)||0;
-            let totI = t1i + t2i, totF = t1f + t2f, cons = (totI + carg) - totF;
-            if (document.getElementById('tot_inicio')) document.getElementById('tot_inicio').value = totI.toFixed(1);
-            if (document.getElementById('tot_final')) document.getElementById('tot_final').value = totF.toFixed(1);
-            document.getElementById('t_consumido').value = cons.toFixed(1);
-            document.getElementById('t_rendimiento').value = km > 0 && cons > 0 ? (km / cons).toFixed(2) : 0;
-        }
-
-        function guardarRegistro(tipo) {
-            let bd = JSON.parse(localStorage.getItem('bd_transporte')||'[]');
-            let d = { tipo: tipo, timestamp: new Date().toISOString() };
-            if(tipo === 'combustible') {
-                d.fecha = document.getElementById('f_fecha').value;
-                d.operador = document.getElementById('f_operador').value;
-                d.num_viaje = document.getElementById('f_viaje').value;
-                d.detalles = `L.Diaria: ${document.getElementById('f_origen').value||'S/O'} -> ${document.getElementById('f_destino').value||'S/D'} (${document.getElementById('f_km').value||0} km)`;
-                d.valor = `${document.getElementById('t_consumido').value} L | Rend: ${document.getElementById('t_rendimiento').value} Km/L`;
-                d.monto = 0; d.rend = parseFloat(document.getElementById('t_rendimiento').value)||0;
-                bd.push(d); alert('✅ Guardado.');
-            } else {
-                const casetaVal = document.getElementById('i_caseta').value.trim();
-                const destVal = document.getElementById('i_destino').value.trim();
-                const tipoVal = document.getElementById('i_tipo').value.toUpperCase();
-                d.fecha = document.getElementById('i_fechahora').value.replace('T', ' ');
-                d.operador = document.getElementById('i_operador').value.trim();
-                d.tag = document.getElementById('i_tag').value.trim();
-                d.num_viaje = '-';
-                d.detalles = `[${destVal||'Ruta'}] Caseta: ${casetaVal} (${tipoVal})`;
-                d.valor = `$${document.getElementById('i_importe').value} MXN`;
-                d.monto = parseFloat(document.getElementById('i_importe').value)||0;
-                d.rend = 0;
-                d.caseta = casetaVal;
-                d.destino_iave = (destVal || casetaVal).toUpperCase();
-                d.tipo_iave = tipoVal;
-                bd.push(d); alert('✅ Caseta guardada.');
-            }
-            localStorage.setItem('bd_transporte', JSON.stringify(bd));
-        }
-
-        function descargarPDFDirecto() {
-            let bd = JSON.parse(localStorage.getItem('bd_transporte')||'[]');
-            if(bd.length===0){alert('⚠️ Vacío.');return;}
-            let ar = document.getElementById('reporte-pdf-area'), c = document.getElementById('contenido-pdf');
-            let h = `<table><thead><tr><th>Fecha</th><th>Área</th><th>Operador</th><th>Detalles</th><th>Monto</th></tr></thead><tbody>`;
-            bd.forEach(d => { h += `<tr><td>${d.fecha}</td><td>${d.tipo.toUpperCase()}</td><td>${d.operador}</td><td>${d.detalles}</td><td>${d.valor}</td></tr>`; });
-            h += `</tbody></table>`; c.innerHTML = h; ar.style.display='block';
-            html2pdf().set({ margin: 10 }).from(ar).save().then(() => ar.style.display='none');
-        }
-
-        if ('serviceWorker' in navigator) { window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js')); }
     </script>
 </body>
 </html>
