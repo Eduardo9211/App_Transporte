@@ -18,13 +18,17 @@
         input, select { width: 100%; padding: 8px; margin-top: 4px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-size: 13px; }
         button { background: #1e3c72; color: white; border: none; padding: 10px 12px; border-radius: 4px; width: 100%; font-weight: bold; cursor: pointer; margin-top: 10px; font-size: 13px; }
         button:hover { background: #162a50; }
-        .btn-sm { width: auto; padding: 5px 9px; font-size: 11px; margin: 2px; display: inline-block; }
+        .btn-sm { width: auto; padding: 4px 8px; font-size: 11px; margin: 2px; display: inline-block; }
         .btn-green { background: #27ae60; }
         .btn-green:hover { background: #1e8449; }
         .btn-red { background: #e74c3c; }
         .btn-red:hover { background: #c0392b; }
         .btn-teal { background: #16a085; }
         .btn-teal:hover { background: #117864; }
+        .btn-amber { background: #d68910; }
+        .btn-amber:hover { background: #b9770e; }
+        .btn-gray { background: #7f8c8d; }
+        .btn-gray:hover { background: #616a6b; }
 
         .tabs { display: flex; background: #1e3c72; border-radius: 6px; overflow: hidden; margin-bottom: 14px; flex-wrap: wrap; }
         .tab-btn { flex: 1; min-width: 90px; padding: 10px; background: none; border: none; color: white; font-weight: bold; cursor: pointer; text-align: center; margin: 0; font-size: 12px; border-radius: 0; }
@@ -38,6 +42,7 @@
 
         .estimado-box { background: #eafaf1; border: 1px solid #2ecc71; border-left: 5px solid #27ae60; padding: 12px; border-radius: 6px; margin-top: 12px; display: none; }
         .ref-box { background: #ebf5fb; border: 1px solid #85c1e9; border-left: 5px solid #1e3c72; padding: 10px 12px; border-radius: 6px; margin-bottom: 12px; font-size: 12px; }
+        .edit-banner { background: #fef9e7; border: 1px solid #f4d03f; border-left: 5px solid #d68910; padding: 8px 12px; border-radius: 6px; margin-bottom: 10px; font-size: 12px; display: none; justify-content: space-between; align-items: center; }
         .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 10px; }
         .kpi { background: #fff; border: 1px solid #d5dbdb; border-radius: 6px; padding: 10px; text-align: center; }
         .kpi .lbl { font-size: 11px; color: #666; font-weight: bold; }
@@ -47,6 +52,8 @@
         .pill { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: bold; }
         .pill-ida { background: #d6eaf8; color: #1b4f72; }
         .pill-vuelta { background: #fdebd0; color: #7e5109; }
+        .mov-chip { display: inline-flex; align-items: center; gap: 4px; background: #f2f4f4; border: 1px solid #d5dbdb; border-radius: 4px; padding: 2px 5px; margin: 2px; font-size: 11px; }
+        .mov-chip a { cursor: pointer; text-decoration: none; font-weight: bold; }
         .pos { color: #1e8449; font-weight: bold; }
         .neg { color: #c0392b; font-weight: bold; }
         .muted { color: #666; font-size: 12px; }
@@ -119,9 +126,13 @@
             </div>
         </div>
 
-        <div class="card" style="border-top: 4px solid #1e3c72;">
-            <h2>🚚 2. Registrar Viaje de Principio a Fin</h2>
-            <p class="muted">Registra quién sale, de dónde a dónde va, qué tipo de viaje es y con cuánto saldo/recarga inicia para llevar el control exacto.</p>
+        <div class="card" id="card-form-viaje" style="border-top: 4px solid #1e3c72;">
+            <h2>🚚 2. Registrar / Editar Viaje</h2>
+            <div id="banner_edit_viaje" class="edit-banner">
+                <span>✏️ <b>Editando viaje registrado</b> — modifica los campos y guarda los cambios.</span>
+                <button type="button" class="btn-sm btn-gray" onclick="cancelarEdicionViaje()">Cancelar</button>
+            </div>
+            <input type="hidden" id="via_edit_id" value="">
             <div class="grid">
                 <div>
                     <label>Operador *</label>
@@ -155,7 +166,7 @@
                     <input type="number" step="0.01" id="via_saldo_ini" value="0">
                 </div>
             </div>
-            <button type="button" onclick="crearViaje()">➕ Iniciar y Guardar Viaje</button>
+            <button type="button" id="btn_guardar_viaje" onclick="guardarViaje()">➕ Iniciar y Guardar Viaje</button>
         </div>
 
         <div class="card" style="border-top: 4px solid #16a085;">
@@ -219,7 +230,7 @@
                             <th>Recargas</th>
                             <th>Gasto Casetas</th>
                             <th>Saldo Final</th>
-                            <th>Casetas / Acciones</th>
+                            <th>Movimientos / Acciones</th>
                         </tr>
                     </thead>
                     <tbody></tbody>
@@ -228,17 +239,22 @@
         </div>
     </div>
 
-    <!-- PESTAÑA 2: COMBUSTIBLE CON DINAMISMO SIMILAR -->
+    <!-- PESTAÑA 2: COMBUSTIBLE -->
     <div id="tab-combustible" class="tab-content">
-        <div class="card" style="border-top: 4px solid #1e3c72;">
-            <h2>⛽ 1. Registrar Viaje y Consumo de Combustible</h2>
-            <p class="muted">Captura operador, ruta, kilómetros y lecturas de tanques; el sistema calcula consumo y rendimiento al instante y consulta el historial de referencia.</p>
+        <div class="card" id="card-form-fuel" style="border-top: 4px solid #1e3c72;">
+            <h2>⛽ 1. Registrar / Editar Combustible</h2>
 
             <div id="fuel_ref_box" class="ref-box">
                 <b>📌 Referencia histórica:</b> <span id="fuel_ref_texto">Captura operador o ruta para ver consumo y rendimiento promedio.</span>
             </div>
 
+            <div id="banner_edit_fuel" class="edit-banner">
+                <span>✏️ <b>Editando registro de combustible</b> — ajusta los valores y guarda.</span>
+                <button type="button" class="btn-sm btn-gray" onclick="cancelarEdicionCombustible()">Cancelar</button>
+            </div>
+
             <form id="fuelForm">
+                <input type="hidden" id="f_edit_idx" value="-1">
                 <div class="grid">
                     <div><label>Fecha *</label><input type="date" id="f_fecha" oninput="actualizarReferenciaCombustible()"></div>
                     <div><label>Operador *</label><input type="text" id="f_operador" list="lista-operadores" oninput="actualizarReferenciaCombustible()" placeholder="Ej. Gallo, Ruben, Alvaro"></div>
@@ -269,7 +285,7 @@
 
                 <input type="hidden" id="t_consumido" value="0.0">
                 <input type="hidden" id="t_rendimiento" value="0.00">
-                <button type="button" class="btn-green" onclick="guardarCombustible()">💾 Guardar Registro de Combustible</button>
+                <button type="button" id="btn_guardar_fuel" class="btn-green" onclick="guardarCombustible()">💾 Guardar Registro de Combustible</button>
             </form>
         </div>
 
@@ -288,7 +304,7 @@
                             <th>Km</th>
                             <th>Consumo (L)</th>
                             <th>Rendimiento</th>
-                            <th>Acción</th>
+                            <th>Acciones</th>
                         </tr>
                     </thead>
                     <tbody></tbody>
@@ -371,15 +387,20 @@
     <div id="tab-operadores" class="tab-content">
         <div class="card">
             <h2>👥 Operadores</h2>
+            <div id="banner_edit_op" class="edit-banner">
+                <span>✏️ <b>Editando operador</b> — modifica los datos y guarda.</span>
+                <button type="button" class="btn-sm btn-gray" onclick="cancelarEdicionOperador()">Cancelar</button>
+            </div>
+            <input type="hidden" id="op_edit_idx" value="-1">
             <div class="grid">
                 <div><label>Nombre *</label><input type="text" id="op_nombre" placeholder="Ej. Gallo, Ruben, Alvaro"></div>
                 <div><label>TAG IAVE</label><input type="text" id="op_tag" placeholder="Ej. CPFI11489490"></div>
                 <div><label>Saldo Base ($)</label><input type="number" step="0.01" id="op_saldo" value="0"></div>
             </div>
-            <button type="button" class="btn-green" onclick="guardarOperador()">➕ Guardar Operador</button>
+            <button type="button" id="btn_guardar_op" class="btn-green" onclick="guardarOperador()">➕ Guardar Operador</button>
             <div style="overflow-x:auto;">
                 <table id="tabla-operadores">
-                    <thead><tr><th>Operador</th><th>TAG</th><th>Saldo Base</th><th>Acción</th></tr></thead>
+                    <thead><tr><th>Operador</th><th>TAG</th><th>Saldo Base</th><th>Acciones</th></tr></thead>
                     <tbody></tbody>
                 </table>
             </div>
@@ -477,7 +498,6 @@
             dlOri.innerHTML = origenes.map(o => `<option value="${o}">`).join('');
             dlDest.innerHTML = destinos.map(d => `<option value="${d}">`).join('');
 
-            // Meses disponibles en viajes y combustible
             const mesesSet = new Set();
             viajes.forEach(v => {
                 const m = extraerMes(v.fecha);
@@ -543,7 +563,41 @@
             }
         }
 
-        function crearViaje() {
+        function editarViaje(id) {
+            const viaje = getViajes().find(v => v.id === id);
+            if (!viaje) return;
+            document.getElementById('via_edit_id').value = viaje.id;
+            document.getElementById('via_op').value = viaje.operador || '';
+            document.getElementById('via_tag').value = viaje.tag || '';
+            document.getElementById('via_origen').value = viaje.origen || '';
+            document.getElementById('via_destino').value = viaje.destino || '';
+            document.getElementById('via_tipo').value = viaje.tipo || 'IDA';
+            if (viaje.fecha && viaje.fecha.length >= 16) {
+                document.getElementById('via_fecha').value = viaje.fecha.slice(0, 16).replace(' ', 'T');
+            }
+            document.getElementById('via_saldo_ini').value = viaje.saldoInicial || 0;
+            document.getElementById('banner_edit_viaje').style.display = 'flex';
+            document.getElementById('btn_guardar_viaje').textContent = '💾 Guardar Cambios del Viaje';
+            document.getElementById('btn_guardar_viaje').className = 'btn-amber';
+            document.getElementById('card-form-viaje').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function cancelarEdicionViaje() {
+            document.getElementById('via_edit_id').value = '';
+            document.getElementById('via_op').value = '';
+            document.getElementById('via_tag').value = '';
+            document.getElementById('via_origen').value = '';
+            document.getElementById('via_destino').value = '';
+            document.getElementById('via_tipo').value = 'IDA';
+            document.getElementById('via_fecha').value = fechaLocalInput();
+            document.getElementById('via_saldo_ini').value = '0';
+            document.getElementById('banner_edit_viaje').style.display = 'none';
+            document.getElementById('btn_guardar_viaje').textContent = '➕ Iniciar y Guardar Viaje';
+            document.getElementById('btn_guardar_viaje').className = '';
+        }
+
+        function guardarViaje() {
+            const editId = document.getElementById('via_edit_id').value;
             const operador = document.getElementById('via_op').value.trim();
             const origen = document.getElementById('via_origen').value.trim();
             const destino = document.getElementById('via_destino').value.trim();
@@ -558,6 +612,20 @@
             }
 
             const viajes = getViajes();
+            if (editId) {
+                const idx = viajes.findIndex(v => v.id === editId);
+                if (idx !== -1) {
+                    viajes[idx] = { ...viajes[idx], operador, tag, origen, destino, tipo, fecha, saldoInicial: saldoIni };
+                    setViajes(viajes);
+                    cancelarEdicionViaje();
+                    refrescarListas();
+                    renderizarViajes();
+                    actualizarDashboard();
+                    alert('✅ Viaje actualizado.');
+                }
+                return;
+            }
+
             const nuevoId = 'VJ_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
             viajes.push({
                 id: nuevoId, operador, tag, origen, destino, tipo, fecha,
@@ -609,8 +677,46 @@
             alert(tipoMov === 'caseta' ? '✅ Caseta agregada al viaje.' : '✅ Recarga agregada al viaje.');
         }
 
+        function editarMovimientoViaje(viajeId, movIdx) {
+            const viajes = getViajes();
+            const vIdx = viajes.findIndex(v => v.id === viajeId);
+            if (vIdx === -1 || !viajes[vIdx].movimientos[movIdx]) return;
+            const mov = viajes[vIdx].movimientos[movIdx];
+
+            if (mov.tipo === 'caseta') {
+                const nuevoNombre = prompt('Nombre de la caseta:', mov.nombre);
+                if (nuevoNombre === null) return;
+                if (nuevoNombre.trim()) mov.nombre = nuevoNombre.trim();
+            }
+            const nuevoMonto = prompt('Monto ($):', mov.monto);
+            if (nuevoMonto === null) return;
+            const val = parseFloat(nuevoMonto);
+            if (isNaN(val) || val <= 0) {
+                alert('⚠️ Monto inválido.');
+                return;
+            }
+            mov.monto = val;
+            setViajes(viajes);
+            refrescarListas();
+            renderizarViajes();
+            actualizarDashboard();
+        }
+
+        function eliminarMovimientoViaje(viajeId, movIdx) {
+            if (!confirm('¿Eliminar este movimiento del viaje?')) return;
+            const viajes = getViajes();
+            const vIdx = viajes.findIndex(v => v.id === viajeId);
+            if (vIdx === -1) return;
+            viajes[vIdx].movimientos.splice(movIdx, 1);
+            setViajes(viajes);
+            refrescarListas();
+            renderizarViajes();
+            actualizarDashboard();
+        }
+
         function eliminarViaje(id) {
             if (!confirm('¿Eliminar este viaje y sus casetas?')) return;
+            if (document.getElementById('via_edit_id').value === id) cancelarEdicionViaje();
             setViajes(getViajes().filter(v => v.id !== id));
             refrescarListas();
             renderizarViajes();
@@ -718,10 +824,15 @@
                 const rec = totalRecargas(v);
                 const gas = totalCasetas(v);
                 const saldoFinal = (parseFloat(v.saldoInicial) || 0) + rec - gas;
-                const casetasTxt = (v.movimientos || [])
-                    .filter(m => m.tipo === 'caseta')
-                    .map(m => `${m.nombre} (${money(m.monto)})`)
-                    .join(', ') || '<span class="muted">Sin casetas aún</span>';
+                const movsHtml = (v.movimientos || []).map((m, mIdx) => {
+                    const signo = m.tipo === 'recarga' ? '+' : '-';
+                    return `<span class="mov-chip">
+                        <span>${m.nombre}: <b>${signo}${money(m.monto)}</b></span>
+                        <a title="Editar movimiento" onclick="editarMovimientoViaje('${v.id}', ${mIdx})">✏️</a>
+                        <a title="Borrar movimiento" style="color:#c0392b;" onclick="eliminarMovimientoViaje('${v.id}', ${mIdx})">×</a>
+                    </span>`;
+                }).join('') || '<span class="muted">Sin movimientos aún</span>';
+
                 const pillClass = v.tipo === 'VUELTA' ? 'pill-vuelta' : 'pill-ida';
 
                 tbody.innerHTML += `<tr>
@@ -735,8 +846,11 @@
                     <td class="neg">-${money(gas)}</td>
                     <td class="${saldoFinal >= 0 ? 'pos' : 'neg'}">${money(saldoFinal)}</td>
                     <td>
-                        <div style="font-size:11px; max-width:240px;">${casetasTxt}</div>
-                        <button type="button" class="btn-sm btn-red" onclick="eliminarViaje('${v.id}')">🗑️</button>
+                        <div style="max-width:260px;">${movsHtml}</div>
+                        <div style="margin-top:4px;">
+                            <button type="button" class="btn-sm btn-amber" onclick="editarViaje('${v.id}')">✏️ Editar</button>
+                            <button type="button" class="btn-sm btn-red" onclick="eliminarViaje('${v.id}')">🗑️</button>
+                        </div>
                     </td>
                 </tr>`;
             });
@@ -751,25 +865,57 @@
             }).from(elem).save();
         }
 
+        // OPERADORES
+        function editarOperador(i) {
+            const op = getOps()[i];
+            if (!op) return;
+            document.getElementById('op_edit_idx').value = i;
+            document.getElementById('op_nombre').value = op.nombre || '';
+            document.getElementById('op_tag').value = op.tag || '';
+            document.getElementById('op_saldo').value = op.saldo_base || 0;
+            document.getElementById('banner_edit_op').style.display = 'flex';
+            document.getElementById('btn_guardar_op').textContent = '💾 Actualizar Operador';
+            document.getElementById('btn_guardar_op').className = 'btn-amber';
+        }
+
+        function cancelarEdicionOperador() {
+            document.getElementById('op_edit_idx').value = '-1';
+            document.getElementById('op_nombre').value = '';
+            document.getElementById('op_tag').value = '';
+            document.getElementById('op_saldo').value = '0';
+            document.getElementById('banner_edit_op').style.display = 'none';
+            document.getElementById('btn_guardar_op').textContent = '➕ Guardar Operador';
+            document.getElementById('btn_guardar_op').className = 'btn-green';
+        }
+
         function guardarOperador() {
+            const editIdx = parseInt(document.getElementById('op_edit_idx').value, 10);
             const nombre = document.getElementById('op_nombre').value.trim();
             const tag = document.getElementById('op_tag').value.trim();
             const saldo_base = parseFloat(document.getElementById('op_saldo').value) || 0;
             if (!nombre) { alert('⚠️ Escribe el nombre del operador.'); return; }
             const ops = getOps();
-            ops.push({ nombre, tag, saldo_base });
-            setOps(ops);
-            document.getElementById('op_nombre').value = '';
-            document.getElementById('op_tag').value = '';
-            document.getElementById('op_saldo').value = '0';
+            if (editIdx >= 0 && ops[editIdx]) {
+                ops[editIdx] = { nombre, tag, saldo_base };
+                setOps(ops);
+                cancelarEdicionOperador();
+            } else {
+                ops.push({ nombre, tag, saldo_base });
+                setOps(ops);
+                document.getElementById('op_nombre').value = '';
+                document.getElementById('op_tag').value = '';
+                document.getElementById('op_saldo').value = '0';
+            }
             refrescarListas();
             renderizarOperadores();
         }
 
         function eliminarOperador(i) {
+            if (!confirm('¿Eliminar operador?')) return;
             const ops = getOps();
             ops.splice(i, 1);
             setOps(ops);
+            cancelarEdicionOperador();
             refrescarListas();
             renderizarOperadores();
         }
@@ -787,18 +933,26 @@
                     <td><b>${o.nombre}</b></td>
                     <td>${o.tag || '-'}</td>
                     <td>${money(o.saldo_base)}</td>
-                    <td><button type="button" class="btn-sm btn-red" onclick="eliminarOperador(${i})">🗑️</button></td>
+                    <td>
+                        <button type="button" class="btn-sm btn-amber" onclick="editarOperador(${i})">✏️</button>
+                        <button type="button" class="btn-sm btn-red" onclick="eliminarOperador(${i})">🗑️</button>
+                    </td>
                 </tr>`;
             });
         }
 
+        // COMBUSTIBLE
         function actualizarReferenciaCombustible() {
             const opF = norm(document.getElementById('f_operador').value);
             const oriF = norm(document.getElementById('f_origen').value);
             const destF = norm(document.getElementById('f_destino').value);
             const fuel = getFuel();
             const span = document.getElementById('fuel_ref_texto');
-            if (!span || fuel.length === 0) return;
+            if (!span) return;
+            if (fuel.length === 0) {
+                span.textContent = 'Captura operador o ruta para ver consumo y rendimiento promedio.';
+                return;
+            }
 
             const filtrados = fuel.filter(f => {
                 const mOp = !opF || norm(f.operador).includes(opF);
@@ -831,30 +985,83 @@
             document.getElementById('kpi_fuel_rend').textContent = rend.toFixed(2) + ' Km/L';
         }
 
+        function editarCombustible(i) {
+            const f = getFuel()[i];
+            if (!f) return;
+            document.getElementById('f_edit_idx').value = i;
+            document.getElementById('f_fecha').value = f.fecha || '';
+            document.getElementById('f_operador').value = f.operador || '';
+            document.getElementById('f_origen').value = f.origen || '';
+            document.getElementById('f_destino').value = f.destino || '';
+            document.getElementById('f_km').value = f.km || 0;
+            document.getElementById('t1_i').value = f.t1_i !== undefined ? f.t1_i : (f.consumo || 0);
+            document.getElementById('t2_i').value = f.t2_i || 0;
+            document.getElementById('l_cargados').value = f.l_cargados || 0;
+            document.getElementById('t1_f').value = f.t1_f || 0;
+            document.getElementById('t2_f').value = f.t2_f || 0;
+            calcCombustible();
+            actualizarReferenciaCombustible();
+
+            document.getElementById('banner_edit_fuel').style.display = 'flex';
+            document.getElementById('btn_guardar_fuel').textContent = '💾 Actualizar Registro de Combustible';
+            document.getElementById('btn_guardar_fuel').className = 'btn-amber';
+            document.getElementById('card-form-fuel').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function cancelarEdicionCombustible() {
+            document.getElementById('f_edit_idx').value = '-1';
+            document.getElementById('fuelForm').reset();
+            document.getElementById('f_fecha').value = new Date().toISOString().split('T')[0];
+            document.getElementById('l_cargados').value = '0';
+            calcCombustible();
+            actualizarReferenciaCombustible();
+            document.getElementById('banner_edit_fuel').style.display = 'none';
+            document.getElementById('btn_guardar_fuel').textContent = '💾 Guardar Registro de Combustible';
+            document.getElementById('btn_guardar_fuel').className = 'btn-green';
+        }
+
         function guardarCombustible() {
             calcCombustible();
+            const editIdx = parseInt(document.getElementById('f_edit_idx').value, 10);
             const fecha = document.getElementById('f_fecha').value;
             const operador = document.getElementById('f_operador').value.trim() || 'Sin Nombre';
             const origen = document.getElementById('f_origen').value.trim();
             const destino = document.getElementById('f_destino').value.trim();
             const km = parseFloat(document.getElementById('f_km').value) || 0;
+            const t1_i = parseFloat(document.getElementById('t1_i').value) || 0;
+            const t2_i = parseFloat(document.getElementById('t2_i').value) || 0;
+            const l_cargados = parseFloat(document.getElementById('l_cargados').value) || 0;
+            const t1_f = parseFloat(document.getElementById('t1_f').value) || 0;
+            const t2_f = parseFloat(document.getElementById('t2_f').value) || 0;
             const consumo = parseFloat(document.getElementById('t_consumido').value) || 0;
             const rend = parseFloat(document.getElementById('t_rendimiento').value) || 0;
 
+            const registro = { fecha, operador, origen, destino, km, t1_i, t2_i, l_cargados, t1_f, t2_f, consumo, rend };
             const fuel = getFuel();
-            fuel.push({ fecha, operador, origen, destino, km, consumo, rend });
-            setFuel(fuel);
+
+            if (editIdx >= 0 && fuel[editIdx]) {
+                fuel[editIdx] = registro;
+                setFuel(fuel);
+                cancelarEdicionCombustible();
+                alert('✅ Registro de combustible actualizado.');
+            } else {
+                fuel.push(registro);
+                setFuel(fuel);
+                alert('✅ Registro de combustible guardado.');
+            }
+
             refrescarListas();
             renderizarCombustible();
             actualizarReferenciaCombustible();
             actualizarDashboard();
-            alert('✅ Registro de combustible guardado.');
         }
 
         function eliminarCombustible(i) {
+            if (!confirm('¿Eliminar este registro de combustible?')) return;
             const fuel = getFuel();
             fuel.splice(i, 1);
             setFuel(fuel);
+            cancelarEdicionCombustible();
             refrescarListas();
             renderizarCombustible();
             actualizarReferenciaCombustible();
@@ -877,7 +1084,10 @@
                     <td>${f.km} km</td>
                     <td>${f.consumo} L</td>
                     <td><b>${f.rend} Km/L</b></td>
-                    <td><button type="button" class="btn-sm btn-red" onclick="eliminarCombustible(${i})">🗑️</button></td>
+                    <td>
+                        <button type="button" class="btn-sm btn-amber" onclick="editarCombustible(${i})">✏️</button>
+                        <button type="button" class="btn-sm btn-red" onclick="eliminarCombustible(${i})">🗑️</button>
+                    </td>
                 </tr>`;
             });
         }

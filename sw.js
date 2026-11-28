@@ -1,4 +1,4 @@
-const CACHE_NAME = 'transporte-v29';
+const CACHE_NAME = 'transporte-v31';
 const urlsToCache = [
   './',
   './index.html',
