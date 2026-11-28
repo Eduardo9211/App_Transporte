@@ -47,7 +47,7 @@
         .kpi { background: #fff; border: 1px solid #d5dbdb; border-radius: 6px; padding: 10px; text-align: center; }
         .kpi .lbl { font-size: 11px; color: #666; font-weight: bold; }
         .kpi .val { font-size: 16px; font-weight: bold; color: #1e3c72; margin-top: 4px; }
-        .chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-top: 12px; }
+        .chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 12px; }
         .chart-box { background: #fff; border: 1px solid #e0e6ed; border-radius: 6px; padding: 10px; }
         .pill { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: bold; }
         .pill-ida { background: #d6eaf8; color: #1b4f72; }
@@ -439,6 +439,10 @@
                     <canvas id="graficaCasetasOp" height="180"></canvas>
                 </div>
                 <div class="chart-box">
+                    <h3 style="font-size:13px;">Consumo Combustible (L) por Operador</h3>
+                    <canvas id="graficaCombustibleOp" height="180"></canvas>
+                </div>
+                <div class="chart-box">
                     <h3 style="font-size:13px;">Gastos Registrados ($) por Operador</h3>
                     <canvas id="graficaGastosOp" height="180"></canvas>
                 </div>
@@ -491,6 +495,7 @@
         const KEY_GASTOS = 'bd_gastos_transporte_v1';
 
         let chartCasetas = null;
+        let chartCombustible = null;
         let chartGastos = null;
 
         function norm(txt) {
@@ -1316,7 +1321,7 @@
             }).from(elem).save();
         }
 
-        // DASHBOARD CON FILTRO POR MES Y OPERADOR
+        // DASHBOARD CON FILTRO POR MES Y OPERADOR (3 GRÁFICAS)
         function actualizarDashboard() {
             const mesSel = document.getElementById('dash_mes') ? document.getElementById('dash_mes').value : 'TODOS';
             const opInput = document.getElementById('dash_op') ? document.getElementById('dash_op').value.trim() : '';
@@ -1371,12 +1376,15 @@
             let consumoTotal = 0;
             let sumaRend = 0;
             let contRend = 0;
+            const fuelPorOp = {};
 
             fuel.forEach(f => {
                 const c = parseFloat(f.consumo) || 0;
                 const r = parseFloat(f.rend) || 0;
                 consumoTotal += c;
                 if (r > 0) { sumaRend += r; contRend++; }
+                const op = f.operador || 'Sin Nombre';
+                fuelPorOp[op] = (fuelPorOp[op] || 0) + c;
             });
 
             const rendProm = contRend > 0 ? (sumaRend / contRend) : 0;
@@ -1404,12 +1412,27 @@
                     });
                 }
 
+                const opsFuel = Object.keys(fuelPorOp);
+                const valFuel = opsFuel.map(k => fuelPorOp[k]);
+                const ctx2 = document.getElementById('graficaCombustibleOp');
+                if (ctx2) {
+                    if (chartCombustible) chartCombustible.destroy();
+                    chartCombustible = new Chart(ctx2, {
+                        type: 'bar',
+                        data: {
+                            labels: opsFuel.length ? opsFuel : ['Sin datos'],
+                            datasets: [{ label: 'Litros (L)', data: valFuel.length ? valFuel : [0], backgroundColor: '#d68910' }]
+                        },
+                        options: { responsive: true, plugins: { legend: { display: false } } }
+                    });
+                }
+
                 const opsGas = Object.keys(gastosPorOp);
                 const valGas = opsGas.map(k => gastosPorOp[k]);
-                const ctx2 = document.getElementById('graficaGastosOp');
-                if (ctx2) {
+                const ctx3 = document.getElementById('graficaGastosOp');
+                if (ctx3) {
                     if (chartGastos) chartGastos.destroy();
-                    chartGastos = new Chart(ctx2, {
+                    chartGastos = new Chart(ctx3, {
                         type: 'bar',
                         data: {
                             labels: opsGas.length ? opsGas : ['Sin datos'],
