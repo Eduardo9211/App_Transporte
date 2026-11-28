@@ -1,11 +1,10 @@
-const CACHE_NAME = 'transporte-v28';
+const CACHE_NAME = 'transporte-v29';
 const urlsToCache = [
   './',
   './index.html',
   './manifest.json'
 ];
 
-// Instalación del Service Worker y almacenamiento de archivos base
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(cache => {
@@ -14,7 +13,6 @@ self.addEventListener('install', event => {
   );
 });
 
-// Activación y limpieza de cachés antiguas
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys().then(cacheNames => {
@@ -29,7 +27,6 @@ self.addEventListener('activate', event => {
   );
 });
 
-// Interceptación de peticiones: red primero en navegación, caché con respaldo para recursos
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
 

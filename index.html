@@ -8,6 +8,7 @@
     <meta name="theme-color" content="#1e3c72">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <style>
         body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f4f6f9; margin: 0; padding: 14px; color: #222; }
         .card { background: white; padding: 15px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.08); margin-bottom: 14px; }
@@ -40,6 +41,8 @@
         .kpi { background: #fff; border: 1px solid #d5dbdb; border-radius: 6px; padding: 10px; text-align: center; }
         .kpi .lbl { font-size: 11px; color: #666; font-weight: bold; }
         .kpi .val { font-size: 16px; font-weight: bold; color: #1e3c72; margin-top: 4px; }
+        .chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-top: 12px; }
+        .chart-box { background: #fff; border: 1px solid #e0e6ed; border-radius: 6px; padding: 10px; }
         .pill { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: bold; }
         .pill-ida { background: #d6eaf8; color: #1b4f72; }
         .pill-vuelta { background: #fdebd0; color: #7e5109; }
@@ -57,6 +60,7 @@
     <div class="tabs">
         <button class="tab-btn active" onclick="cambiarPestaña(event, 'tab-viajes')">🛣️ Viajes y Estimación</button>
         <button class="tab-btn" onclick="cambiarPestaña(event, 'tab-combustible')">⛽ Combustible</button>
+        <button class="tab-btn" onclick="cambiarPestaña(event, 'tab-dashboard')">📊 Dashboard y PDF</button>
         <button class="tab-btn" onclick="cambiarPestaña(event, 'tab-excel')">📁 Excel / Historial</button>
         <button class="tab-btn" onclick="cambiarPestaña(event, 'tab-operadores')">👥 Operadores</button>
     </div>
@@ -249,8 +253,11 @@
             </form>
         </div>
 
-        <div class="card">
-            <h3>Historial de Combustible</h3>
+        <div class="card" id="area-pdf-combustible">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <h3 style="margin:0;">Historial de Combustible</h3>
+                <button type="button" class="btn-sm btn-green" onclick="exportarPDFCombustible()">📄 Descargar PDF</button>
+            </div>
             <div style="overflow-x:auto;">
                 <table id="tabla-combustible">
                     <thead>
@@ -266,6 +273,55 @@
                     </thead>
                     <tbody></tbody>
                 </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="tab-dashboard" class="tab-content">
+        <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <h2 style="margin:0;">📊 Dashboard: Casetas y Combustible</h2>
+                <button type="button" class="btn-sm btn-green" onclick="exportarPDFDashboard()">📄 Descargar PDF Completo</button>
+            </div>
+            <p class="muted">Combina la información de casetas (viajes) y combustible para revisar gastos, consumos y rendimiento.</p>
+            <div class="grid" style="margin-top:8px;">
+                <div>
+                    <label>Filtrar por Operador</label>
+                    <input type="text" id="dash_op" list="lista-operadores" placeholder="Todos" oninput="actualizarDashboard()">
+                </div>
+            </div>
+        </div>
+
+        <div class="card" id="area-pdf-dashboard">
+            <h3>Resumen General (<span id="dash_titulo_op">Todos los operadores</span>)</h3>
+            <div class="kpi-grid">
+                <div class="kpi">
+                    <div class="lbl">Gasto Total Casetas</div>
+                    <div class="val neg" id="dash_gasto_casetas">$0.00</div>
+                </div>
+                <div class="kpi">
+                    <div class="lbl">Recargas IAVE</div>
+                    <div class="val pos" id="dash_recargas">$0.00</div>
+                </div>
+                <div class="kpi">
+                    <div class="lbl">Consumo Combustible</div>
+                    <div class="val" id="dash_consumo_l">0.0 L</div>
+                </div>
+                <div class="kpi">
+                    <div class="lbl">Rendimiento Promedio</div>
+                    <div class="val" id="dash_rend_prom">0.00 Km/L</div>
+                </div>
+            </div>
+
+            <div class="chart-grid">
+                <div class="chart-box">
+                    <h3 style="font-size:13px;">Gasto en Casetas ($) por Operador</h3>
+                    <canvas id="graficaCasetasOp" height="180"></canvas>
+                </div>
+                <div class="chart-box">
+                    <h3 style="font-size:13px;">Consumo Combustible (L) por Operador</h3>
+                    <canvas id="graficaCombustibleOp" height="180"></canvas>
+                </div>
             </div>
         </div>
     </div>
@@ -306,6 +362,9 @@
         const KEY_OPS = 'bd_operadores_transporte_v1';
         const KEY_FUEL = 'bd_combustible_transporte_v1';
 
+        let chartCasetas = null;
+        let chartCombustible = null;
+
         function norm(txt) {
             return (txt || '').toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
         }
@@ -340,6 +399,7 @@
             renderizarViajes();
             renderizarOperadores();
             renderizarCombustible();
+            actualizarDashboard();
         });
 
         function cambiarPestaña(evt, tabId) {
@@ -350,6 +410,7 @@
             if (tabId === 'tab-viajes') renderizarViajes();
             if (tabId === 'tab-operadores') renderizarOperadores();
             if (tabId === 'tab-combustible') renderizarCombustible();
+            if (tabId === 'tab-dashboard') actualizarDashboard();
         }
 
         function getViajes() { return JSON.parse(localStorage.getItem(KEY_VIAJES) || '[]'); }
@@ -362,11 +423,16 @@
         function refrescarListas() {
             const ops = getOps();
             const viajes = getViajes();
+            const fuel = getFuel();
             const dlOps = document.getElementById('lista-operadores');
             const dlOri = document.getElementById('lista-rutas-origen');
             const dlDest = document.getElementById('lista-rutas-destino');
 
-            const nombresOp = [...new Set([...ops.map(o => o.nombre), ...viajes.map(v => v.operador)].filter(Boolean))];
+            const nombresOp = [...new Set([
+                ...ops.map(o => o.nombre),
+                ...viajes.map(v => v.operador),
+                ...fuel.map(f => f.operador)
+            ].filter(Boolean))];
             const origenes = [...new Set(viajes.map(v => v.origen).filter(Boolean))];
             const destinos = [...new Set(viajes.map(v => v.destino).filter(Boolean))];
 
@@ -441,6 +507,7 @@
             refrescarListas();
             document.getElementById('cas_viaje_id').value = nuevoId;
             renderizarViajes();
+            actualizarDashboard();
             alert('✅ Viaje registrado. Ya puedes agregar sus casetas en el paso 3.');
         }
 
@@ -474,6 +541,7 @@
             document.getElementById('cas_nombre').value = '';
             document.getElementById('cas_monto').value = '';
             renderizarViajes();
+            actualizarDashboard();
             alert(tipoMov === 'caseta' ? '✅ Caseta agregada al viaje.' : '✅ Recarga agregada al viaje.');
         }
 
@@ -482,6 +550,7 @@
             setViajes(getViajes().filter(v => v.id !== id));
             refrescarListas();
             renderizarViajes();
+            actualizarDashboard();
         }
 
         function estimarGastoViaje() {
@@ -685,7 +754,9 @@
             const fuel = getFuel();
             fuel.push({ fecha, operador, origen, destino, km, consumo, rend });
             setFuel(fuel);
+            refrescarListas();
             renderizarCombustible();
+            actualizarDashboard();
             alert('✅ Registro de combustible guardado.');
         }
 
@@ -694,6 +765,7 @@
             fuel.splice(i, 1);
             setFuel(fuel);
             renderizarCombustible();
+            actualizarDashboard();
         }
 
         function renderizarCombustible() {
@@ -715,6 +787,104 @@
                     <td><button type="button" class="btn-sm btn-red" onclick="eliminarCombustible(${i})">🗑️</button></td>
                 </tr>`;
             });
+        }
+
+        function exportarPDFCombustible() {
+            const elem = document.getElementById('area-pdf-combustible');
+            html2pdf().set({
+                margin: 8,
+                filename: 'Historial_Combustible.pdf',
+                jsPDF: { orientation: 'landscape', format: 'letter' }
+            }).from(elem).save();
+        }
+
+        // DASHBOARD COMBINADO (CASETAS + COMBUSTIBLE)
+        function actualizarDashboard() {
+            const opInput = document.getElementById('dash_op') ? document.getElementById('dash_op').value.trim() : '';
+            const opF = norm(opInput);
+            if (document.getElementById('dash_titulo_op')) {
+                document.getElementById('dash_titulo_op').textContent = opInput || 'Todos los operadores';
+            }
+
+            const viajes = getViajes().filter(v => !opF || norm(v.operador).includes(opF));
+            const fuel = getFuel().filter(f => !opF || norm(f.operador).includes(opF));
+
+            let gastoCasetas = 0;
+            let recargasTotal = 0;
+            const casetasPorOp = {};
+
+            viajes.forEach(v => {
+                const g = totalCasetas(v);
+                const r = totalRecargas(v);
+                gastoCasetas += g;
+                recargasTotal += r;
+                const op = v.operador || 'Sin Nombre';
+                casetasPorOp[op] = (casetasPorOp[op] || 0) + g;
+            });
+
+            let consumoTotal = 0;
+            let sumaRend = 0;
+            let contRend = 0;
+            const fuelPorOp = {};
+
+            fuel.forEach(f => {
+                const c = parseFloat(f.consumo) || 0;
+                const r = parseFloat(f.rend) || 0;
+                consumoTotal += c;
+                if (r > 0) { sumaRend += r; contRend++; }
+                const op = f.operador || 'Sin Nombre';
+                fuelPorOp[op] = (fuelPorOp[op] || 0) + c;
+            });
+
+            const rendProm = contRend > 0 ? (sumaRend / contRend) : 0;
+
+            if (document.getElementById('dash_gasto_casetas')) {
+                document.getElementById('dash_gasto_casetas').textContent = money(gastoCasetas);
+                document.getElementById('dash_recargas').textContent = money(recargasTotal);
+                document.getElementById('dash_consumo_l').textContent = consumoTotal.toFixed(1) + ' L';
+                document.getElementById('dash_rend_prom').textContent = rendProm.toFixed(2) + ' Km/L';
+            }
+
+            if (typeof Chart !== 'undefined') {
+                const opsCas = Object.keys(casetasPorOp);
+                const valCas = opsCas.map(k => casetasPorOp[k]);
+                const ctx1 = document.getElementById('graficaCasetasOp');
+                if (ctx1) {
+                    if (chartCasetas) chartCasetas.destroy();
+                    chartCasetas = new Chart(ctx1, {
+                        type: 'bar',
+                        data: {
+                            labels: opsCas.length ? opsCas : ['Sin datos'],
+                            datasets: [{ label: 'Casetas ($)', data: valCas.length ? valCas : [0], backgroundColor: '#1e3c72' }]
+                        },
+                        options: { responsive: true, plugins: { legend: { display: false } } }
+                    });
+                }
+
+                const opsFuel = Object.keys(fuelPorOp);
+                const valFuel = opsFuel.map(k => fuelPorOp[k]);
+                const ctx2 = document.getElementById('graficaCombustibleOp');
+                if (ctx2) {
+                    if (chartCombustible) chartCombustible.destroy();
+                    chartCombustible = new Chart(ctx2, {
+                        type: 'bar',
+                        data: {
+                            labels: opsFuel.length ? opsFuel : ['Sin datos'],
+                            datasets: [{ label: 'Litros (L)', data: valFuel.length ? valFuel : [0], backgroundColor: '#16a085' }]
+                        },
+                        options: { responsive: true, plugins: { legend: { display: false } } }
+                    });
+                }
+            }
+        }
+
+        function exportarPDFDashboard() {
+            const elem = document.getElementById('area-pdf-dashboard');
+            html2pdf().set({
+                margin: 8,
+                filename: 'Dashboard_Casetas_Combustible.pdf',
+                jsPDF: { orientation: 'landscape', format: 'letter' }
+            }).from(elem).save();
         }
 
         function descargarPlantillaExcel() {
@@ -850,6 +1020,7 @@
                     refrescarListas();
                     renderizarViajes();
                     renderizarOperadores();
+                    actualizarDashboard();
                     document.getElementById('excel_msg').style.color = '#1e8449';
                     document.getElementById('excel_msg').textContent = `✅ Se cargaron ${agregados} viaje(s) al historial.`;
                     inp.value = '';
