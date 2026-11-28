@@ -37,6 +37,7 @@
         th { background: #1e3c72; color: white; }
 
         .estimado-box { background: #eafaf1; border: 1px solid #2ecc71; border-left: 5px solid #27ae60; padding: 12px; border-radius: 6px; margin-top: 12px; display: none; }
+        .ref-box { background: #ebf5fb; border: 1px solid #85c1e9; border-left: 5px solid #1e3c72; padding: 10px 12px; border-radius: 6px; margin-bottom: 12px; font-size: 12px; }
         .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 10px; }
         .kpi { background: #fff; border: 1px solid #d5dbdb; border-radius: 6px; padding: 10px; text-align: center; }
         .kpi .lbl { font-size: 11px; color: #666; font-weight: bold; }
@@ -65,6 +66,7 @@
         <button class="tab-btn" onclick="cambiarPestaña(event, 'tab-operadores')">👥 Operadores</button>
     </div>
 
+    <!-- PESTAÑA 1: VIAJES Y ESTIMACIÓN -->
     <div id="tab-viajes" class="tab-content active">
 
         <div class="card" style="border-top: 4px solid #27ae60;">
@@ -226,36 +228,54 @@
         </div>
     </div>
 
+    <!-- PESTAÑA 2: COMBUSTIBLE CON DINAMISMO SIMILAR -->
     <div id="tab-combustible" class="tab-content">
-        <div class="card">
-            <h2>⛽ Control Diario de Combustible</h2>
+        <div class="card" style="border-top: 4px solid #1e3c72;">
+            <h2>⛽ 1. Registrar Viaje y Consumo de Combustible</h2>
+            <p class="muted">Captura operador, ruta, kilómetros y lecturas de tanques; el sistema calcula consumo y rendimiento al instante y consulta el historial de referencia.</p>
+
+            <div id="fuel_ref_box" class="ref-box">
+                <b>📌 Referencia histórica:</b> <span id="fuel_ref_texto">Captura operador o ruta para ver consumo y rendimiento promedio.</span>
+            </div>
+
             <form id="fuelForm">
                 <div class="grid">
-                    <div><label>Fecha</label><input type="date" id="f_fecha"></div>
-                    <div><label>Operador</label><input type="text" id="f_operador" list="lista-operadores"></div>
-                    <div><label>Origen</label><input type="text" id="f_origen"></div>
-                    <div><label>Destino</label><input type="text" id="f_destino"></div>
-                    <div><label>Km Recorridos</label><input type="number" step="0.1" id="f_km" onchange="calcCombustible()"></div>
+                    <div><label>Fecha *</label><input type="date" id="f_fecha" oninput="actualizarReferenciaCombustible()"></div>
+                    <div><label>Operador *</label><input type="text" id="f_operador" list="lista-operadores" oninput="actualizarReferenciaCombustible()" placeholder="Ej. Gallo, Ruben, Alvaro"></div>
+                    <div><label>Origen</label><input type="text" id="f_origen" list="lista-rutas-origen" oninput="actualizarReferenciaCombustible()" placeholder="Ej. Pachuca"></div>
+                    <div><label>Destino</label><input type="text" id="f_destino" list="lista-rutas-destino" oninput="actualizarReferenciaCombustible()" placeholder="Ej. León"></div>
+                    <div><label>Km Recorridos *</label><input type="number" step="0.1" id="f_km" oninput="calcCombustible()"></div>
                 </div>
-                <h3 style="margin-top:12px;">Tanques (Litros)</h3>
+
+                <h3 style="margin-top:14px;">2. Lectura de Tanques y Cargas (Litros)</h3>
                 <div class="grid">
-                    <div><label>T1 Inicio</label><input type="number" step="0.1" id="t1_i" onchange="calcCombustible()"></div>
-                    <div><label>T2 Inicio</label><input type="number" step="0.1" id="t2_i" onchange="calcCombustible()"></div>
-                    <div><label>Litros Cargados</label><input type="number" step="0.1" id="l_cargados" value="0" onchange="calcCombustible()"></div>
-                    <div><label>T1 Final</label><input type="number" step="0.1" id="t1_f" onchange="calcCombustible()"></div>
-                    <div><label>T2 Final</label><input type="number" step="0.1" id="t2_f" onchange="calcCombustible()"></div>
+                    <div><label>T1 Inicio (L)</label><input type="number" step="0.1" id="t1_i" oninput="calcCombustible()"></div>
+                    <div><label>T2 Inicio (L)</label><input type="number" step="0.1" id="t2_i" oninput="calcCombustible()"></div>
+                    <div><label>Litros Cargados (L)</label><input type="number" step="0.1" id="l_cargados" value="0" oninput="calcCombustible()"></div>
+                    <div><label>T1 Final (L)</label><input type="number" step="0.1" id="t1_f" oninput="calcCombustible()"></div>
+                    <div><label>T2 Final (L)</label><input type="number" step="0.1" id="t2_f" oninput="calcCombustible()"></div>
                 </div>
-                <div class="grid" style="margin-top:10px;">
-                    <div><label>Consumo Real (L)</label><input type="number" id="t_consumido" readonly style="background:#f4f6f9;"></div>
-                    <div><label>Rendimiento (Km/L)</label><input type="number" id="t_rendimiento" readonly style="background:#f4f6f9;"></div>
+
+                <div class="kpi-grid" style="margin-top:12px;">
+                    <div class="kpi">
+                        <div class="lbl">Consumo Calculado</div>
+                        <div class="val" id="kpi_fuel_cons">0.0 L</div>
+                    </div>
+                    <div class="kpi">
+                        <div class="lbl">Rendimiento Calculado</div>
+                        <div class="val" id="kpi_fuel_rend" style="color:#1e8449;">0.00 Km/L</div>
+                    </div>
                 </div>
-                <button type="button" onclick="guardarCombustible()">💾 Guardar Registro Combustible</button>
+
+                <input type="hidden" id="t_consumido" value="0.0">
+                <input type="hidden" id="t_rendimiento" value="0.00">
+                <button type="button" class="btn-green" onclick="guardarCombustible()">💾 Guardar Registro de Combustible</button>
             </form>
         </div>
 
         <div class="card" id="area-pdf-combustible">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-                <h3 style="margin:0;">Historial de Combustible</h3>
+                <h3 style="margin:0;">3. Historial de Combustible</h3>
                 <button type="button" class="btn-sm btn-green" onclick="exportarPDFCombustible()">📄 Descargar PDF</button>
             </div>
             <div style="overflow-x:auto;">
@@ -277,14 +297,21 @@
         </div>
     </div>
 
+    <!-- PESTAÑA 3: DASHBOARD CON FILTRO Y PDF POR MES -->
     <div id="tab-dashboard" class="tab-content">
         <div class="card">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                 <h2 style="margin:0;">📊 Dashboard: Casetas y Combustible</h2>
-                <button type="button" class="btn-sm btn-green" onclick="exportarPDFDashboard()">📄 Descargar PDF Completo</button>
+                <button type="button" class="btn-sm btn-green" onclick="exportarPDFDashboard()">📄 Descargar PDF del Filtro</button>
             </div>
-            <p class="muted">Combina la información de casetas (viajes) y combustible para revisar gastos, consumos y rendimiento.</p>
+            <p class="muted">Filtra por <b>mes</b> y/o <b>operador</b> para revisar el resumen, las gráficas y descargar el PDF correspondiente.</p>
             <div class="grid" style="margin-top:8px;">
+                <div>
+                    <label>Mes</label>
+                    <select id="dash_mes" onchange="actualizarDashboard()">
+                        <option value="TODOS">Todos los meses</option>
+                    </select>
+                </div>
                 <div>
                     <label>Filtrar por Operador</label>
                     <input type="text" id="dash_op" list="lista-operadores" placeholder="Todos" oninput="actualizarDashboard()">
@@ -293,7 +320,7 @@
         </div>
 
         <div class="card" id="area-pdf-dashboard">
-            <h3>Resumen General (<span id="dash_titulo_op">Todos los operadores</span>)</h3>
+            <h3>Resumen General (<span id="dash_titulo_filtro">Todos los meses · Todos los operadores</span>)</h3>
             <div class="kpi-grid">
                 <div class="kpi">
                     <div class="lbl">Gasto Total Casetas</div>
@@ -326,6 +353,7 @@
         </div>
     </div>
 
+    <!-- PESTAÑA 4: EXCEL -->
     <div id="tab-excel" class="tab-content">
         <div class="card">
             <h2>📁 Cargar Historial desde Excel</h2>
@@ -339,6 +367,7 @@
         </div>
     </div>
 
+    <!-- PESTAÑA 5: OPERADORES -->
     <div id="tab-operadores" class="tab-content">
         <div class="card">
             <h2>👥 Operadores</h2>
@@ -379,6 +408,12 @@
             return d.toISOString().slice(0, 16);
         }
 
+        function extraerMes(fechaStr) {
+            if (!fechaStr) return '';
+            const m = fechaStr.toString().trim().match(/^(\d{4}-\d{2})/);
+            return m ? m[1] : '';
+        }
+
         function normalizarFechaExcel(val) {
             if (!val) return new Date().toISOString().slice(0, 19).replace('T', ' ');
             if (val instanceof Date && !isNaN(val.getTime())) {
@@ -399,6 +434,7 @@
             renderizarViajes();
             renderizarOperadores();
             renderizarCombustible();
+            actualizarReferenciaCombustible();
             actualizarDashboard();
         });
 
@@ -409,7 +445,7 @@
             if (evt && evt.currentTarget) evt.currentTarget.classList.add('active');
             if (tabId === 'tab-viajes') renderizarViajes();
             if (tabId === 'tab-operadores') renderizarOperadores();
-            if (tabId === 'tab-combustible') renderizarCombustible();
+            if (tabId === 'tab-combustible') { renderizarCombustible(); actualizarReferenciaCombustible(); }
             if (tabId === 'tab-dashboard') actualizarDashboard();
         }
 
@@ -424,6 +460,7 @@
             const ops = getOps();
             const viajes = getViajes();
             const fuel = getFuel();
+
             const dlOps = document.getElementById('lista-operadores');
             const dlOri = document.getElementById('lista-rutas-origen');
             const dlDest = document.getElementById('lista-rutas-destino');
@@ -433,12 +470,38 @@
                 ...viajes.map(v => v.operador),
                 ...fuel.map(f => f.operador)
             ].filter(Boolean))];
-            const origenes = [...new Set(viajes.map(v => v.origen).filter(Boolean))];
-            const destinos = [...new Set(viajes.map(v => v.destino).filter(Boolean))];
+            const origenes = [...new Set([...viajes.map(v => v.origen), ...fuel.map(f => f.origen)].filter(Boolean))];
+            const destinos = [...new Set([...viajes.map(v => v.destino), ...fuel.map(f => f.destino)].filter(Boolean))];
 
             dlOps.innerHTML = nombresOp.map(n => `<option value="${n}">`).join('');
             dlOri.innerHTML = origenes.map(o => `<option value="${o}">`).join('');
             dlDest.innerHTML = destinos.map(d => `<option value="${d}">`).join('');
+
+            // Meses disponibles en viajes y combustible
+            const mesesSet = new Set();
+            viajes.forEach(v => {
+                const m = extraerMes(v.fecha);
+                if (m) mesesSet.add(m);
+                (v.movimientos || []).forEach(mov => {
+                    const mm = extraerMes(mov.fecha);
+                    if (mm) mesesSet.add(mm);
+                });
+            });
+            fuel.forEach(f => {
+                const m = extraerMes(f.fecha);
+                if (m) mesesSet.add(m);
+            });
+
+            const selMes = document.getElementById('dash_mes');
+            if (selMes) {
+                const actualMes = selMes.value;
+                const mesesOrdenados = [...mesesSet].sort().reverse();
+                selMes.innerHTML = '<option value="TODOS">Todos los meses</option>' +
+                    mesesOrdenados.map(m => `<option value="${m}">${m}</option>`).join('');
+                if ([...selMes.options].some(o => o.value === actualMes)) {
+                    selMes.value = actualMes;
+                }
+            }
 
             const selViaje = document.getElementById('cas_viaje_id');
             const actual = selViaje.value;
@@ -540,6 +603,7 @@
 
             document.getElementById('cas_nombre').value = '';
             document.getElementById('cas_monto').value = '';
+            refrescarListas();
             renderizarViajes();
             actualizarDashboard();
             alert(tipoMov === 'caseta' ? '✅ Caseta agregada al viaje.' : '✅ Recarga agregada al viaje.');
@@ -728,6 +792,29 @@
             });
         }
 
+        function actualizarReferenciaCombustible() {
+            const opF = norm(document.getElementById('f_operador').value);
+            const oriF = norm(document.getElementById('f_origen').value);
+            const destF = norm(document.getElementById('f_destino').value);
+            const fuel = getFuel();
+            const span = document.getElementById('fuel_ref_texto');
+            if (!span || fuel.length === 0) return;
+
+            const filtrados = fuel.filter(f => {
+                const mOp = !opF || norm(f.operador).includes(opF);
+                const mOri = !oriF || norm(f.origen).includes(oriF);
+                const mDest = !destF || norm(f.destino).includes(destF);
+                return mOp && mOri && mDest;
+            });
+
+            const base = filtrados.length > 0 ? filtrados : fuel;
+            const promCons = base.reduce((a, b) => a + (parseFloat(b.consumo) || 0), 0) / base.length;
+            const rendValidos = base.map(b => parseFloat(b.rend) || 0).filter(r => r > 0);
+            const promRend = rendValidos.length > 0 ? (rendValidos.reduce((a, b) => a + b, 0) / rendValidos.length) : 0;
+
+            span.textContent = `Promedio en ${base.length} registro(s): ${promCons.toFixed(1)} L de consumo · ${promRend.toFixed(2)} Km/L de rendimiento.`;
+        }
+
         function calcCombustible() {
             const t1i = parseFloat(document.getElementById('t1_i').value) || 0;
             const t2i = parseFloat(document.getElementById('t2_i').value) || 0;
@@ -737,8 +824,11 @@
             const km = parseFloat(document.getElementById('f_km').value) || 0;
             const cons = (t1i + t2i + carg) - (t1f + t2f);
             const rend = km > 0 && cons > 0 ? (km / cons) : 0;
+
             document.getElementById('t_consumido').value = cons.toFixed(1);
             document.getElementById('t_rendimiento').value = rend.toFixed(2);
+            document.getElementById('kpi_fuel_cons').textContent = cons.toFixed(1) + ' L';
+            document.getElementById('kpi_fuel_rend').textContent = rend.toFixed(2) + ' Km/L';
         }
 
         function guardarCombustible() {
@@ -756,6 +846,7 @@
             setFuel(fuel);
             refrescarListas();
             renderizarCombustible();
+            actualizarReferenciaCombustible();
             actualizarDashboard();
             alert('✅ Registro de combustible guardado.');
         }
@@ -764,7 +855,9 @@
             const fuel = getFuel();
             fuel.splice(i, 1);
             setFuel(fuel);
+            refrescarListas();
             renderizarCombustible();
+            actualizarReferenciaCombustible();
             actualizarDashboard();
         }
 
@@ -798,16 +891,31 @@
             }).from(elem).save();
         }
 
-        // DASHBOARD COMBINADO (CASETAS + COMBUSTIBLE)
+        // DASHBOARD CON FILTRO POR MES Y OPERADOR
         function actualizarDashboard() {
+            const mesSel = document.getElementById('dash_mes') ? document.getElementById('dash_mes').value : 'TODOS';
             const opInput = document.getElementById('dash_op') ? document.getElementById('dash_op').value.trim() : '';
             const opF = norm(opInput);
-            if (document.getElementById('dash_titulo_op')) {
-                document.getElementById('dash_titulo_op').textContent = opInput || 'Todos los operadores';
+
+            if (document.getElementById('dash_titulo_filtro')) {
+                const parteMes = mesSel === 'TODOS' ? 'Todos los meses' : `Mes ${mesSel}`;
+                const parteOp = opInput || 'Todos los operadores';
+                document.getElementById('dash_titulo_filtro').textContent = `${parteMes} · ${parteOp}`;
             }
 
-            const viajes = getViajes().filter(v => !opF || norm(v.operador).includes(opF));
-            const fuel = getFuel().filter(f => !opF || norm(f.operador).includes(opF));
+            const viajes = getViajes().filter(v => {
+                const mOp = !opF || norm(v.operador).includes(opF);
+                const mMes = mesSel === 'TODOS'
+                    || extraerMes(v.fecha) === mesSel
+                    || (v.movimientos || []).some(mov => extraerMes(mov.fecha) === mesSel);
+                return mOp && mMes;
+            });
+
+            const fuel = getFuel().filter(f => {
+                const mOp = !opF || norm(f.operador).includes(opF);
+                const mMes = mesSel === 'TODOS' || extraerMes(f.fecha) === mesSel;
+                return mOp && mMes;
+            });
 
             let gastoCasetas = 0;
             let recargasTotal = 0;
@@ -879,10 +987,13 @@
         }
 
         function exportarPDFDashboard() {
+            const mesSel = document.getElementById('dash_mes') ? document.getElementById('dash_mes').value : 'TODOS';
+            const opInput = document.getElementById('dash_op') ? document.getElementById('dash_op').value.trim() : '';
+            const sufijo = [mesSel !== 'TODOS' ? mesSel : 'TodosMeses', opInput || 'TodosOps'].join('_').replace(/\s+/g, '_');
             const elem = document.getElementById('area-pdf-dashboard');
             html2pdf().set({
                 margin: 8,
-                filename: 'Dashboard_Casetas_Combustible.pdf',
+                filename: `Dashboard_${sufijo}.pdf`,
                 jsPDF: { orientation: 'landscape', format: 'letter' }
             }).from(elem).save();
         }
@@ -1020,6 +1131,7 @@
                     refrescarListas();
                     renderizarViajes();
                     renderizarOperadores();
+                    actualizarReferenciaCombustible();
                     actualizarDashboard();
                     document.getElementById('excel_msg').style.color = '#1e8449';
                     document.getElementById('excel_msg').textContent = `✅ Se cargaron ${agregados} viaje(s) al historial.`;
