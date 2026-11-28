@@ -52,6 +52,7 @@
         .pill { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: bold; }
         .pill-ida { background: #d6eaf8; color: #1b4f72; }
         .pill-vuelta { background: #fdebd0; color: #7e5109; }
+        .pill-cat { background: #ebdef0; color: #4a235a; }
         .mov-chip { display: inline-flex; align-items: center; gap: 4px; background: #f2f4f4; border: 1px solid #d5dbdb; border-radius: 4px; padding: 2px 5px; margin: 2px; font-size: 11px; }
         .mov-chip a { cursor: pointer; text-decoration: none; font-weight: bold; }
         .pos { color: #1e8449; font-weight: bold; }
@@ -64,10 +65,12 @@
     <datalist id="lista-operadores"></datalist>
     <datalist id="lista-rutas-origen"></datalist>
     <datalist id="lista-rutas-destino"></datalist>
+    <datalist id="lista-categorias-gasto"></datalist>
 
     <div class="tabs">
         <button class="tab-btn active" onclick="cambiarPestaña(event, 'tab-viajes')">🛣️ Viajes y Estimación</button>
         <button class="tab-btn" onclick="cambiarPestaña(event, 'tab-combustible')">⛽ Combustible</button>
+        <button class="tab-btn" onclick="cambiarPestaña(event, 'tab-gastos')">💸 Gastos</button>
         <button class="tab-btn" onclick="cambiarPestaña(event, 'tab-dashboard')">📊 Dashboard y PDF</button>
         <button class="tab-btn" onclick="cambiarPestaña(event, 'tab-excel')">📁 Excel / Historial</button>
         <button class="tab-btn" onclick="cambiarPestaña(event, 'tab-operadores')">👥 Operadores</button>
@@ -313,11 +316,85 @@
         </div>
     </div>
 
-    <!-- PESTAÑA 3: DASHBOARD CON FILTRO Y PDF POR MES -->
+    <!-- PESTAÑA 3: GASTOS LIBRES POR OPERADOR Y FECHA -->
+    <div id="tab-gastos" class="tab-content">
+        <div class="card" id="card-form-gasto" style="border-top: 4px solid #1e3c72;">
+            <h2>💸 1. Registrar / Editar Gasto de Operador</h2>
+            <p class="muted">Escribe libremente el <b>tipo o categoría</b> del gasto conforme vaya saliendo (por ejemplo: comida, maniobras, llanta, pensión, lavado, viáticos).</p>
+
+            <div id="banner_edit_gasto" class="edit-banner">
+                <span>✏️ <b>Editando gasto</b> — modifica los datos y guarda.</span>
+                <button type="button" class="btn-sm btn-gray" onclick="cancelarEdicionGasto()">Cancelar</button>
+            </div>
+
+            <input type="hidden" id="g_edit_idx" value="-1">
+            <div class="grid">
+                <div>
+                    <label>Fecha *</label>
+                    <input type="date" id="g_fecha">
+                </div>
+                <div>
+                    <label>Operador *</label>
+                    <input type="text" id="g_operador" list="lista-operadores" placeholder="Nombre del operador">
+                </div>
+                <div>
+                    <label>Tipo / Categoría (Libre) *</label>
+                    <input type="text" id="g_categoria" list="lista-categorias-gasto" placeholder="Escribe el tipo de gasto">
+                </div>
+                <div>
+                    <label>Monto ($) *</label>
+                    <input type="number" step="0.01" id="g_monto" placeholder="0.00">
+                </div>
+                <div>
+                    <label>Nota / Detalle (Opcional)</label>
+                    <input type="text" id="g_nota" placeholder="Ej. Caseta extra, comida, etc.">
+                </div>
+            </div>
+            <button type="button" id="btn_guardar_gasto" class="btn-green" onclick="guardarGasto()">💾 Guardar Gasto</button>
+        </div>
+
+        <div class="card" id="area-pdf-gastos">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <h2 style="margin:0;">📋 2. Historial de Gastos</h2>
+                <button type="button" class="btn-sm btn-green" onclick="exportarPDFGastos()">📄 Descargar PDF</button>
+            </div>
+            <div class="grid" style="margin-top:8px;">
+                <div>
+                    <label>Filtrar por Operador</label>
+                    <input type="text" id="filt_g_op" list="lista-operadores" placeholder="Todos" oninput="renderizarGastos()">
+                </div>
+                <div>
+                    <label>Filtrar por Tipo / Categoría</label>
+                    <input type="text" id="filt_g_cat" list="lista-categorias-gasto" placeholder="Todos" oninput="renderizarGastos()">
+                </div>
+                <div>
+                    <label>Mes</label>
+                    <input type="month" id="filt_g_mes" oninput="renderizarGastos()">
+                </div>
+            </div>
+            <div style="overflow-x:auto;">
+                <table id="tabla-gastos">
+                    <thead>
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Operador</th>
+                            <th>Tipo / Categoría</th>
+                            <th>Detalle / Nota</th>
+                            <th>Monto ($)</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- PESTAÑA 4: DASHBOARD CON FILTRO Y PDF POR MES -->
     <div id="tab-dashboard" class="tab-content">
         <div class="card">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-                <h2 style="margin:0;">📊 Dashboard: Casetas y Combustible</h2>
+                <h2 style="margin:0;">📊 Dashboard: Casetas, Combustible y Gastos</h2>
                 <button type="button" class="btn-sm btn-green" onclick="exportarPDFDashboard()">📄 Descargar PDF del Filtro</button>
             </div>
             <p class="muted">Filtra por <b>mes</b> y/o <b>operador</b> para revisar el resumen, las gráficas y descargar el PDF correspondiente.</p>
@@ -343,8 +420,8 @@
                     <div class="val neg" id="dash_gasto_casetas">$0.00</div>
                 </div>
                 <div class="kpi">
-                    <div class="lbl">Recargas IAVE</div>
-                    <div class="val pos" id="dash_recargas">$0.00</div>
+                    <div class="lbl">Gastos Registrados</div>
+                    <div class="val neg" id="dash_gastos_extra">$0.00</div>
                 </div>
                 <div class="kpi">
                     <div class="lbl">Consumo Combustible</div>
@@ -362,14 +439,14 @@
                     <canvas id="graficaCasetasOp" height="180"></canvas>
                 </div>
                 <div class="chart-box">
-                    <h3 style="font-size:13px;">Consumo Combustible (L) por Operador</h3>
-                    <canvas id="graficaCombustibleOp" height="180"></canvas>
+                    <h3 style="font-size:13px;">Gastos Registrados ($) por Operador</h3>
+                    <canvas id="graficaGastosOp" height="180"></canvas>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- PESTAÑA 4: EXCEL -->
+    <!-- PESTAÑA 5: EXCEL -->
     <div id="tab-excel" class="tab-content">
         <div class="card">
             <h2>📁 Cargar Historial desde Excel</h2>
@@ -383,7 +460,7 @@
         </div>
     </div>
 
-    <!-- PESTAÑA 5: OPERADORES -->
+    <!-- PESTAÑA 6: OPERADORES -->
     <div id="tab-operadores" class="tab-content">
         <div class="card">
             <h2>👥 Operadores</h2>
@@ -411,9 +488,10 @@
         const KEY_VIAJES = 'bd_viajes_transporte_v1';
         const KEY_OPS = 'bd_operadores_transporte_v1';
         const KEY_FUEL = 'bd_combustible_transporte_v1';
+        const KEY_GASTOS = 'bd_gastos_transporte_v1';
 
         let chartCasetas = null;
-        let chartCombustible = null;
+        let chartGastos = null;
 
         function norm(txt) {
             return (txt || '').toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
@@ -448,13 +526,16 @@
         }
 
         window.addEventListener('DOMContentLoaded', () => {
-            document.getElementById('f_fecha').value = new Date().toISOString().split('T')[0];
+            const hoy = new Date().toISOString().split('T')[0];
+            document.getElementById('f_fecha').value = hoy;
+            document.getElementById('g_fecha').value = hoy;
             document.getElementById('via_fecha').value = fechaLocalInput();
             document.getElementById('cas_fecha').value = fechaLocalInput();
             refrescarListas();
             renderizarViajes();
             renderizarOperadores();
             renderizarCombustible();
+            renderizarGastos();
             actualizarReferenciaCombustible();
             actualizarDashboard();
         });
@@ -467,6 +548,7 @@
             if (tabId === 'tab-viajes') renderizarViajes();
             if (tabId === 'tab-operadores') renderizarOperadores();
             if (tabId === 'tab-combustible') { renderizarCombustible(); actualizarReferenciaCombustible(); }
+            if (tabId === 'tab-gastos') renderizarGastos();
             if (tabId === 'tab-dashboard') actualizarDashboard();
         }
 
@@ -476,27 +558,34 @@
         function setOps(arr) { localStorage.setItem(KEY_OPS, JSON.stringify(arr)); }
         function getFuel() { return JSON.parse(localStorage.getItem(KEY_FUEL) || '[]'); }
         function setFuel(arr) { localStorage.setItem(KEY_FUEL, JSON.stringify(arr)); }
+        function getGastos() { return JSON.parse(localStorage.getItem(KEY_GASTOS) || '[]'); }
+        function setGastos(arr) { localStorage.setItem(KEY_GASTOS, JSON.stringify(arr)); }
 
         function refrescarListas() {
             const ops = getOps();
             const viajes = getViajes();
             const fuel = getFuel();
+            const gastos = getGastos();
 
             const dlOps = document.getElementById('lista-operadores');
             const dlOri = document.getElementById('lista-rutas-origen');
             const dlDest = document.getElementById('lista-rutas-destino');
+            const dlCats = document.getElementById('lista-categorias-gasto');
 
             const nombresOp = [...new Set([
                 ...ops.map(o => o.nombre),
                 ...viajes.map(v => v.operador),
-                ...fuel.map(f => f.operador)
+                ...fuel.map(f => f.operador),
+                ...gastos.map(g => g.operador)
             ].filter(Boolean))];
             const origenes = [...new Set([...viajes.map(v => v.origen), ...fuel.map(f => f.origen)].filter(Boolean))];
             const destinos = [...new Set([...viajes.map(v => v.destino), ...fuel.map(f => f.destino)].filter(Boolean))];
+            const categorias = [...new Set(gastos.map(g => g.categoria).filter(Boolean))];
 
             dlOps.innerHTML = nombresOp.map(n => `<option value="${n}">`).join('');
             dlOri.innerHTML = origenes.map(o => `<option value="${o}">`).join('');
             dlDest.innerHTML = destinos.map(d => `<option value="${d}">`).join('');
+            if (dlCats) dlCats.innerHTML = categorias.map(c => `<option value="${c}">`).join('');
 
             const mesesSet = new Set();
             viajes.forEach(v => {
@@ -509,6 +598,10 @@
             });
             fuel.forEach(f => {
                 const m = extraerMes(f.fecha);
+                if (m) mesesSet.add(m);
+            });
+            gastos.forEach(g => {
+                const m = extraerMes(g.fecha);
                 if (m) mesesSet.add(m);
             });
 
@@ -1101,6 +1194,128 @@
             }).from(elem).save();
         }
 
+        // GASTOS LIBRES (TIPO / CATEGORÍA LIBRE)
+        function editarGasto(i) {
+            const g = getGastos()[i];
+            if (!g) return;
+            document.getElementById('g_edit_idx').value = i;
+            document.getElementById('g_fecha').value = g.fecha || '';
+            document.getElementById('g_operador').value = g.operador || '';
+            document.getElementById('g_categoria').value = g.categoria || '';
+            document.getElementById('g_monto').value = g.monto || 0;
+            document.getElementById('g_nota').value = g.nota || '';
+            document.getElementById('banner_edit_gasto').style.display = 'flex';
+            document.getElementById('btn_guardar_gasto').textContent = '💾 Actualizar Gasto';
+            document.getElementById('btn_guardar_gasto').className = 'btn-amber';
+            document.getElementById('card-form-gasto').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function cancelarEdicionGasto() {
+            document.getElementById('g_edit_idx').value = '-1';
+            document.getElementById('g_fecha').value = new Date().toISOString().split('T')[0];
+            document.getElementById('g_operador').value = '';
+            document.getElementById('g_categoria').value = '';
+            document.getElementById('g_monto').value = '';
+            document.getElementById('g_nota').value = '';
+            document.getElementById('banner_edit_gasto').style.display = 'none';
+            document.getElementById('btn_guardar_gasto').textContent = '💾 Guardar Gasto';
+            document.getElementById('btn_guardar_gasto').className = 'btn-green';
+        }
+
+        function guardarGasto() {
+            const editIdx = parseInt(document.getElementById('g_edit_idx').value, 10);
+            const fecha = document.getElementById('g_fecha').value;
+            const operador = document.getElementById('g_operador').value.trim();
+            const categoria = document.getElementById('g_categoria').value.trim();
+            const monto = parseFloat(document.getElementById('g_monto').value);
+            const nota = document.getElementById('g_nota').value.trim();
+
+            if (!fecha || !operador || !categoria) {
+                alert('⚠️ Indica Fecha, Operador y el Tipo / Categoría del gasto.');
+                return;
+            }
+            if (isNaN(monto) || monto <= 0) {
+                alert('⚠️ Ingresa un monto mayor a 0.');
+                return;
+            }
+
+            const gastos = getGastos();
+            const registro = { fecha, operador, categoria, monto, nota };
+
+            if (editIdx >= 0 && gastos[editIdx]) {
+                gastos[editIdx] = registro;
+                setGastos(gastos);
+                cancelarEdicionGasto();
+                alert('✅ Gasto actualizado.');
+            } else {
+                gastos.push(registro);
+                setGastos(gastos);
+                document.getElementById('g_categoria').value = '';
+                document.getElementById('g_monto').value = '';
+                document.getElementById('g_nota').value = '';
+                alert('✅ Gasto guardado.');
+            }
+
+            refrescarListas();
+            renderizarGastos();
+            actualizarDashboard();
+        }
+
+        function eliminarGasto(i) {
+            if (!confirm('¿Eliminar este gasto?')) return;
+            const gastos = getGastos();
+            gastos.splice(i, 1);
+            setGastos(gastos);
+            cancelarEdicionGasto();
+            refrescarListas();
+            renderizarGastos();
+            actualizarDashboard();
+        }
+
+        function renderizarGastos() {
+            const opF = norm(document.getElementById('filt_g_op') ? document.getElementById('filt_g_op').value : '');
+            const catF = norm(document.getElementById('filt_g_cat') ? document.getElementById('filt_g_cat').value : '');
+            const mesF = document.getElementById('filt_g_mes') ? document.getElementById('filt_g_mes').value : '';
+            const gastos = getGastos();
+            const tbody = document.querySelector('#tabla-gastos tbody');
+            tbody.innerHTML = '';
+
+            const filtrados = gastos.filter(g => {
+                const mOp = !opF || norm(g.operador).includes(opF);
+                const mCat = !catF || norm(g.categoria).includes(catF);
+                const mMes = !mesF || extraerMes(g.fecha) === mesF;
+                return mOp && mCat && mMes;
+            });
+
+            if (filtrados.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;" class="muted">Sin gastos registrados aún.</td></tr>';
+                return;
+            }
+
+            filtrados.forEach((g, i) => {
+                tbody.innerHTML += `<tr>
+                    <td>${g.fecha || '-'}</td>
+                    <td><b>${g.operador}</b></td>
+                    <td><span class="pill pill-cat">${g.categoria}</span></td>
+                    <td>${g.nota || '-'}</td>
+                    <td class="neg">${money(g.monto)}</td>
+                    <td>
+                        <button type="button" class="btn-sm btn-amber" onclick="editarGasto(${i})">✏️</button>
+                        <button type="button" class="btn-sm btn-red" onclick="eliminarGasto(${i})">🗑️</button>
+                    </td>
+                </tr>`;
+            });
+        }
+
+        function exportarPDFGastos() {
+            const elem = document.getElementById('area-pdf-gastos');
+            html2pdf().set({
+                margin: 8,
+                filename: 'Historial_Gastos.pdf',
+                jsPDF: { orientation: 'landscape', format: 'letter' }
+            }).from(elem).save();
+        }
+
         // DASHBOARD CON FILTRO POR MES Y OPERADOR
         function actualizarDashboard() {
             const mesSel = document.getElementById('dash_mes') ? document.getElementById('dash_mes').value : 'TODOS';
@@ -1127,38 +1342,48 @@
                 return mOp && mMes;
             });
 
+            const gastos = getGastos().filter(g => {
+                const mOp = !opF || norm(g.operador).includes(opF);
+                const mMes = mesSel === 'TODOS' || extraerMes(g.fecha) === mesSel;
+                return mOp && mMes;
+            });
+
             let gastoCasetas = 0;
-            let recargasTotal = 0;
             const casetasPorOp = {};
 
             viajes.forEach(v => {
                 const g = totalCasetas(v);
-                const r = totalRecargas(v);
                 gastoCasetas += g;
-                recargasTotal += r;
                 const op = v.operador || 'Sin Nombre';
                 casetasPorOp[op] = (casetasPorOp[op] || 0) + g;
+            });
+
+            let gastosExtraTotal = 0;
+            const gastosPorOp = {};
+
+            gastos.forEach(g => {
+                const m = parseFloat(g.monto) || 0;
+                gastosExtraTotal += m;
+                const op = g.operador || 'Sin Nombre';
+                gastosPorOp[op] = (gastosPorOp[op] || 0) + m;
             });
 
             let consumoTotal = 0;
             let sumaRend = 0;
             let contRend = 0;
-            const fuelPorOp = {};
 
             fuel.forEach(f => {
                 const c = parseFloat(f.consumo) || 0;
                 const r = parseFloat(f.rend) || 0;
                 consumoTotal += c;
                 if (r > 0) { sumaRend += r; contRend++; }
-                const op = f.operador || 'Sin Nombre';
-                fuelPorOp[op] = (fuelPorOp[op] || 0) + c;
             });
 
             const rendProm = contRend > 0 ? (sumaRend / contRend) : 0;
 
             if (document.getElementById('dash_gasto_casetas')) {
                 document.getElementById('dash_gasto_casetas').textContent = money(gastoCasetas);
-                document.getElementById('dash_recargas').textContent = money(recargasTotal);
+                document.getElementById('dash_gastos_extra').textContent = money(gastosExtraTotal);
                 document.getElementById('dash_consumo_l').textContent = consumoTotal.toFixed(1) + ' L';
                 document.getElementById('dash_rend_prom').textContent = rendProm.toFixed(2) + ' Km/L';
             }
@@ -1179,16 +1404,16 @@
                     });
                 }
 
-                const opsFuel = Object.keys(fuelPorOp);
-                const valFuel = opsFuel.map(k => fuelPorOp[k]);
-                const ctx2 = document.getElementById('graficaCombustibleOp');
+                const opsGas = Object.keys(gastosPorOp);
+                const valGas = opsGas.map(k => gastosPorOp[k]);
+                const ctx2 = document.getElementById('graficaGastosOp');
                 if (ctx2) {
-                    if (chartCombustible) chartCombustible.destroy();
-                    chartCombustible = new Chart(ctx2, {
+                    if (chartGastos) chartGastos.destroy();
+                    chartGastos = new Chart(ctx2, {
                         type: 'bar',
                         data: {
-                            labels: opsFuel.length ? opsFuel : ['Sin datos'],
-                            datasets: [{ label: 'Litros (L)', data: valFuel.length ? valFuel : [0], backgroundColor: '#16a085' }]
+                            labels: opsGas.length ? opsGas : ['Sin datos'],
+                            datasets: [{ label: 'Gastos ($)', data: valGas.length ? valGas : [0], backgroundColor: '#16a085' }]
                         },
                         options: { responsive: true, plugins: { legend: { display: false } } }
                     });
@@ -1341,6 +1566,7 @@
                     refrescarListas();
                     renderizarViajes();
                     renderizarOperadores();
+                    renderizarGastos();
                     actualizarReferenciaCombustible();
                     actualizarDashboard();
                     document.getElementById('excel_msg').style.color = '#1e8449';
