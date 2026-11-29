@@ -17,6 +17,7 @@
         .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
         label { font-size: 12px; font-weight: bold; color: #444; display: block; }
         input, select { width: 100%; padding: 8px; margin-top: 4px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-size: 13px; }
+        input[type="checkbox"] { width: auto; margin: 0; cursor: pointer; transform: scale(1.15); }
         button { background: #1e3c72; color: white; border: none; padding: 10px 12px; border-radius: 4px; width: 100%; font-weight: bold; cursor: pointer; margin-top: 10px; font-size: 13px; }
         button:hover { background: #162a50; }
         .btn-sm { width: auto; padding: 4px 8px; font-size: 11px; margin: 2px; display: inline-block; }
@@ -36,6 +37,9 @@
         .sync-ok .sync-dot { background: #27ae60; }
         .sync-busy .sync-dot { background: #d68910; }
         .sync-off .sync-dot { background: #e74c3c; }
+
+        .bulk-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; background: #f8f9fa; border: 1px solid #e0e6ed; border-radius: 6px; padding: 8px 12px; margin-top: 10px; font-size: 12px; }
+        .bulk-left { display: flex; align-items: center; gap: 8px; font-weight: bold; color: #333; }
 
         .tabs { display: flex; background: #1e3c72; border-radius: 6px; overflow: hidden; margin-bottom: 14px; flex-wrap: wrap; }
         .tab-btn { flex: 1; min-width: 90px; padding: 10px; background: none; border: none; color: white; font-weight: bold; cursor: pointer; text-align: center; margin: 0; font-size: 12px; border-radius: 0; }
@@ -248,10 +252,21 @@
                     </select>
                 </div>
             </div>
+
+            <div class="bulk-bar">
+                <div class="bulk-left">
+                    <input type="checkbox" id="sel_todos_viajes" onchange="toggleSeleccionMasiva('viajes', this.checked)">
+                    <label for="sel_todos_viajes" style="margin:0; cursor:pointer;">Seleccionar todos</label>
+                    <span class="muted" id="cont_sel_viajes">(0 seleccionados)</span>
+                </div>
+                <button type="button" class="btn-sm btn-red" onclick="eliminarSeleccionados('viajes')">🗑️ Eliminar seleccionados</button>
+            </div>
+
             <div style="overflow-x:auto;">
                 <table id="tabla-viajes">
                     <thead>
                         <tr>
+                            <th style="width:32px;"><input type="checkbox" id="th_chk_viajes" onchange="toggleSeleccionMasiva('viajes', this.checked)"></th>
                             <th>#</th>
                             <th class="sortable" onclick="setOrdenViajes('operador_asc')">Operador ⇅</th>
                             <th class="sortable" onclick="setOrdenViajes('ruta_asc')">Ruta (Origen → Destino) ⇅</th>
@@ -342,10 +357,21 @@
                     </select>
                 </div>
             </div>
+
+            <div class="bulk-bar">
+                <div class="bulk-left">
+                    <input type="checkbox" id="sel_todos_fuel" onchange="toggleSeleccionMasiva('fuel', this.checked)">
+                    <label for="sel_todos_fuel" style="margin:0; cursor:pointer;">Seleccionar todos</label>
+                    <span class="muted" id="cont_sel_fuel">(0 seleccionados)</span>
+                </div>
+                <button type="button" class="btn-sm btn-red" onclick="eliminarSeleccionados('fuel')">🗑️ Eliminar seleccionados</button>
+            </div>
+
             <div style="overflow-x:auto;">
                 <table id="tabla-combustible">
                     <thead>
                         <tr>
+                            <th style="width:32px;"><input type="checkbox" id="th_chk_fuel" onchange="toggleSeleccionMasiva('fuel', this.checked)"></th>
                             <th class="sortable" onclick="setOrdenFuel('fecha_desc')">Fecha ⇅</th>
                             <th class="sortable" onclick="setOrdenFuel('operador_asc')">Operador ⇅</th>
                             <th class="sortable" onclick="setOrdenFuel('ruta_asc')">Ruta ⇅</th>
@@ -428,10 +454,21 @@
                     </select>
                 </div>
             </div>
+
+            <div class="bulk-bar">
+                <div class="bulk-left">
+                    <input type="checkbox" id="sel_todos_gastos" onchange="toggleSeleccionMasiva('gastos', this.checked)">
+                    <label for="sel_todos_gastos" style="margin:0; cursor:pointer;">Seleccionar todos</label>
+                    <span class="muted" id="cont_sel_gastos">(0 seleccionados)</span>
+                </div>
+                <button type="button" class="btn-sm btn-red" onclick="eliminarSeleccionados('gastos')">🗑️ Eliminar seleccionados</button>
+            </div>
+
             <div style="overflow-x:auto;">
                 <table id="tabla-gastos">
                     <thead>
                         <tr>
+                            <th style="width:32px;"><input type="checkbox" id="th_chk_gastos" onchange="toggleSeleccionMasiva('gastos', this.checked)"></th>
                             <th class="sortable" onclick="setOrdenGastos('fecha_desc')">Fecha ⇅</th>
                             <th class="sortable" onclick="setOrdenGastos('operador_asc')">Operador ⇅</th>
                             <th class="sortable" onclick="setOrdenGastos('categoria_asc')">Tipo / Categoría ⇅</th>
@@ -540,9 +577,19 @@
                 <div><label>Saldo Base ($)</label><input type="number" step="0.01" id="op_saldo" value="0"></div>
             </div>
             <button type="button" id="btn_guardar_op" class="btn-green" onclick="guardarOperador()">➕ Guardar Operador</button>
+
+            <div class="bulk-bar">
+                <div class="bulk-left">
+                    <input type="checkbox" id="sel_todos_ops" onchange="toggleSeleccionMasiva('ops', this.checked)">
+                    <label for="sel_todos_ops" style="margin:0; cursor:pointer;">Seleccionar todos</label>
+                    <span class="muted" id="cont_sel_ops">(0 seleccionados)</span>
+                </div>
+                <button type="button" class="btn-sm btn-red" onclick="eliminarSeleccionados('ops')">🗑️ Eliminar seleccionados</button>
+            </div>
+
             <div style="overflow-x:auto;">
                 <table id="tabla-operadores">
-                    <thead><tr><th>Operador</th><th>TAG</th><th>Saldo Base</th><th>Acciones</th></tr></thead>
+                    <thead><tr><th style="width:32px;"><input type="checkbox" id="th_chk_ops" onchange="toggleSeleccionMasiva('ops', this.checked)"></th><th>Operador</th><th>TAG</th><th>Saldo Base</th><th>Acciones</th></tr></thead>
                     <tbody></tbody>
                 </table>
             </div>
@@ -582,9 +629,96 @@
         function registrarEliminado(id, coleccion) {
             if (!id) return;
             const del = JSON.parse(localStorage.getItem(KEY_ELIMINADOS) || '[]');
-            del.push({ id, coleccion, updated_at: Date.now() });
+            const ahora = Date.now();
+            del.push({ id, coleccion, updated_at: ahora });
             localStorage.setItem(KEY_ELIMINADOS, JSON.stringify(del));
             sincronizarNube(false);
+        }
+
+        function registrarEliminadosLote(ids, coleccion) {
+            if (!Array.isArray(ids) || !ids.length) return;
+            const del = JSON.parse(localStorage.getItem(KEY_ELIMINADOS) || '[]');
+            const ahora = Date.now();
+            ids.forEach(id => {
+                if (id) del.push({ id, coleccion, updated_at: ahora });
+            });
+            localStorage.setItem(KEY_ELIMINADOS, JSON.stringify(del));
+            sincronizarNube(false);
+        }
+
+        function toggleSeleccionMasiva(tipo, checked) {
+            const selector = tipo === 'viajes' ? '.chk-viaje'
+                : tipo === 'fuel' ? '.chk-fuel'
+                : tipo === 'gastos' ? '.chk-gasto'
+                : '.chk-op';
+            document.querySelectorAll(selector).forEach(cb => { cb.checked = checked; });
+            const topCb = document.getElementById(`sel_todos_${tipo}`);
+            const thCb = document.getElementById(`th_chk_${tipo}`);
+            if (topCb) topCb.checked = checked;
+            if (thCb) thCb.checked = checked;
+            actualizarContadorSeleccion(tipo);
+        }
+
+        function actualizarContadorSeleccion(tipo) {
+            const selector = tipo === 'viajes' ? '.chk-viaje'
+                : tipo === 'fuel' ? '.chk-fuel'
+                : tipo === 'gastos' ? '.chk-gasto'
+                : '.chk-op';
+            const todos = [...document.querySelectorAll(selector)];
+            const marcados = todos.filter(cb => cb.checked).length;
+            const span = document.getElementById(`cont_sel_${tipo}`);
+            if (span) span.textContent = `(${marcados} seleccionados)`;
+            const allChecked = todos.length > 0 && marcados === todos.length;
+            const topCb = document.getElementById(`sel_todos_${tipo}`);
+            const thCb = document.getElementById(`th_chk_${tipo}`);
+            if (topCb) topCb.checked = allChecked;
+            if (thCb) thCb.checked = allChecked;
+        }
+
+        function eliminarSeleccionados(tipo) {
+            const selector = tipo === 'viajes' ? '.chk-viaje:checked'
+                : tipo === 'fuel' ? '.chk-fuel:checked'
+                : tipo === 'gastos' ? '.chk-gasto:checked'
+                : '.chk-op:checked';
+            const ids = [...document.querySelectorAll(selector)].map(cb => cb.value);
+            if (!ids.length) {
+                alert('⚠️ Selecciona al menos un registro para eliminar.');
+                return;
+            }
+            if (!confirm(`¿Eliminar ${ids.length} registro(s) seleccionado(s)?`)) return;
+
+            if (tipo === 'viajes') {
+                const editId = document.getElementById('via_edit_id').value;
+                if (ids.includes(editId)) cancelarEdicionViaje();
+                setViajes(getViajes().filter(v => !ids.includes(v.id)), false);
+                registrarEliminadosLote(ids, 'viajes');
+                refrescarListas();
+                renderizarViajes();
+            } else if (tipo === 'fuel') {
+                const editId = document.getElementById('f_edit_id').value;
+                if (ids.includes(editId)) cancelarEdicionCombustible();
+                setFuel(getFuel().filter(f => !ids.includes(f.id)), false);
+                registrarEliminadosLote(ids, 'fuel');
+                refrescarListas();
+                renderizarCombustible();
+                actualizarReferenciaCombustible();
+            } else if (tipo === 'gastos') {
+                const editId = document.getElementById('g_edit_id').value;
+                if (ids.includes(editId)) cancelarEdicionGasto();
+                setGastos(getGastos().filter(g => !ids.includes(g.id)), false);
+                registrarEliminadosLote(ids, 'gastos');
+                refrescarListas();
+                renderizarGastos();
+            } else if (tipo === 'ops') {
+                cancelarEdicionOperador();
+                setOps(getOps().filter(o => !ids.includes(o.id)), false);
+                registrarEliminadosLote(ids, 'ops');
+                refrescarListas();
+                renderizarOperadores();
+            }
+
+            actualizarContadorSeleccion(tipo);
+            actualizarDashboard();
         }
 
         async function sincronizarNube(manual = false) {
@@ -1274,7 +1408,8 @@
             });
 
             if (filtrados.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;" class="muted">Sin viajes registrados aún.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;" class="muted">Sin viajes registrados aún.</td></tr>';
+                actualizarContadorSeleccion('viajes');
                 return;
             }
 
@@ -1294,6 +1429,7 @@
                 const pillClass = v.tipo === 'VUELTA' ? 'pill-vuelta' : 'pill-ida';
 
                 tbody.innerHTML += `<tr>
+                    <td><input type="checkbox" class="chk-viaje" value="${v.id}" onchange="actualizarContadorSeleccion('viajes')"></td>
                     <td><b>${idx + 1}</b></td>
                     <td><b>${v.operador}</b></td>
                     <td>${v.origen || 'S/O'} → <b>${v.destino || 'S/D'}</b></td>
@@ -1312,6 +1448,7 @@
                     </td>
                 </tr>`;
             });
+            actualizarContadorSeleccion('viajes');
         }
 
         function exportarPDFViajes() {
@@ -1423,11 +1560,13 @@
             const tbody = document.querySelector('#tabla-operadores tbody');
             tbody.innerHTML = '';
             if (ops.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;" class="muted">Sin operadores guardados.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;" class="muted">Sin operadores guardados.</td></tr>';
+                actualizarContadorSeleccion('ops');
                 return;
             }
             ops.forEach((o, i) => {
                 tbody.innerHTML += `<tr>
+                    <td><input type="checkbox" class="chk-op" value="${o.id}" onchange="actualizarContadorSeleccion('ops')"></td>
                     <td><b>${o.nombre}</b></td>
                     <td>${o.tag || '-'}</td>
                     <td>${money(o.saldo_base)}</td>
@@ -1437,6 +1576,7 @@
                     </td>
                 </tr>`;
             });
+            actualizarContadorSeleccion('ops');
         }
 
         // COMBUSTIBLE
@@ -1593,11 +1733,13 @@
             });
 
             if (fuel.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;" class="muted">Sin registros de combustible.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;" class="muted">Sin registros de combustible.</td></tr>';
+                actualizarContadorSeleccion('fuel');
                 return;
             }
             fuel.forEach(f => {
                 tbody.innerHTML += `<tr>
+                    <td><input type="checkbox" class="chk-fuel" value="${f.id}" onchange="actualizarContadorSeleccion('fuel')"></td>
                     <td>${f.fecha}</td>
                     <td><b>${f.operador}</b></td>
                     <td>${f.origen || 'S/O'} → ${f.destino || 'S/D'}</td>
@@ -1610,6 +1752,7 @@
                     </td>
                 </tr>`;
             });
+            actualizarContadorSeleccion('fuel');
         }
 
         function exportarPDFCombustible() {
@@ -1740,12 +1883,14 @@
             }
 
             if (filtrados.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;" class="muted">Sin gastos registrados aún.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;" class="muted">Sin gastos registrados aún.</td></tr>';
+                actualizarContadorSeleccion('gastos');
                 return;
             }
 
             filtrados.forEach(g => {
                 tbody.innerHTML += `<tr>
+                    <td><input type="checkbox" class="chk-gasto" value="${g.id}" onchange="actualizarContadorSeleccion('gastos')"></td>
                     <td>${g.fecha || '-'}</td>
                     <td><b>${g.operador}</b></td>
                     <td><span class="pill pill-cat">${g.categoria}</span></td>
@@ -1757,6 +1902,7 @@
                     </td>
                 </tr>`;
             });
+            actualizarContadorSeleccion('gastos');
         }
 
         function exportarPDFGastos() {
@@ -2044,15 +2190,16 @@
                         if (!matrix.length) return;
 
                         const firstHeaders = (matrix[0] || []).map(h => norm(h));
-                        const esHojaGastos = firstHeaders.some(h => h.includes('categoria') || h.includes('tipo') || h.includes('gasto')) || norm(sheetName).includes('gasto');
-                        const esHojaCombustible = firstHeaders.some(h => h.includes('km') || h.includes('litro') || h.includes('consumo') || h.includes('combustible') || h.includes('rendimiento') || h.includes('t1')) || norm(sheetName).includes('combust') || norm(sheetName).includes('diesel');
+                        const esHojaViajes = firstHeaders.some(h => h.includes('caseta') || h.includes('plaza') || h.includes('origen') || h.includes('destino')) || norm(sheetName).includes('viaje') || norm(sheetName).includes('caseta');
+                        const esHojaGastos = !esHojaViajes && (firstHeaders.some(h => h.includes('categoria') || h.includes('concepto') || h.includes('gasto')) || norm(sheetName).includes('gasto'));
+                        const esHojaCombustible = !esHojaViajes && !esHojaGastos && (firstHeaders.some(h => h.includes('km') || h.includes('litro') || h.includes('consumo') || h.includes('combustible') || h.includes('rendimiento') || h.includes('t1')) || norm(sheetName).includes('combust') || norm(sheetName).includes('diesel'));
 
                         if (esHojaGastos) {
                             const rowsG = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { raw: true });
                             rowsG.forEach((r, idx) => {
                                 const fechaRaw = obtenerCampoFlexible(r, ['fecha', 'dia', 'date']);
                                 const opRaw = obtenerCampoFlexible(r, ['operador', 'chofer', 'conductor', 'nombre']);
-                                const catRaw = obtenerCampoFlexible(r, ['categoria', 'tipo', 'concepto', 'gasto']);
+                                const catRaw = obtenerCampoFlexible(r, ['categoria', 'concepto', 'gasto']);
                                 const montoRaw = obtenerCampoFlexible(r, ['monto', 'importe', 'total', 'costo', 'cantidad']);
                                 const notaRaw = obtenerCampoFlexible(r, ['nota', 'detalle', 'descripcion', 'observacion']);
 
