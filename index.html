@@ -277,6 +277,10 @@
                     <input type="text" id="filt_via_dest" list="lista-rutas-destino" placeholder="Todos" oninput="renderizarViajes()">
                 </div>
                 <div>
+                    <label>Mes</label>
+                    <input type="month" id="filt_via_mes" oninput="renderizarViajes()">
+                </div>
+                <div>
                     <label>Ordenar automáticamente por</label>
                     <select id="ord_viajes" onchange="renderizarViajes()">
                         <option value="fecha_desc">📅 Fecha (Más reciente primero)</option>
@@ -378,6 +382,10 @@
                 <div>
                     <label>Filtrar por Operador</label>
                     <input type="text" id="filt_f_op" list="lista-operadores" placeholder="Todos" oninput="renderizarCombustible()">
+                </div>
+                <div>
+                    <label>Mes</label>
+                    <input type="month" id="filt_f_mes" oninput="renderizarCombustible()">
                 </div>
                 <div>
                     <label>Ordenar automáticamente por</label>
@@ -1324,7 +1332,6 @@
                     updated_at: ahora
                 });
                 setRecargas(recargas);
-                document.getElementById('rec_monto_limpio') && null;
                 document.getElementById('cas_monto').value = '';
                 refrescarListas();
                 renderizarRecargas();
@@ -1583,6 +1590,7 @@
         function renderizarViajes() {
             const opF = norm(document.getElementById('filt_via_op').value);
             const destF = norm(document.getElementById('filt_via_dest').value);
+            const mesF = document.getElementById('filt_via_mes') ? document.getElementById('filt_via_mes').value : '';
             const ord = document.getElementById('ord_viajes') ? document.getElementById('ord_viajes').value : 'fecha_desc';
             const viajes = getViajes();
             const mapaHoras = calcularMapaHorasEntreViajes(viajes);
@@ -1592,7 +1600,8 @@
             const filtrados = viajes.filter(v => {
                 const mOp = !opF || norm(v.operador).includes(opF);
                 const mDest = !destF || norm(v.destino).includes(destF) || norm(v.origen).includes(destF);
-                return mOp && mDest;
+                const mMes = !mesF || extraerMes(v.fecha) === mesF;
+                return mOp && mDest && mMes;
             });
 
             filtrados.sort((a, b) => {
@@ -1605,7 +1614,7 @@
             });
 
             if (filtrados.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;" class="muted">Sin viajes registrados aún.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;" class="muted">Sin viajes registrados para el filtro seleccionado.</td></tr>';
                 actualizarContadorSeleccion('viajes');
                 return;
             }
@@ -1799,7 +1808,8 @@
             });
 
             const base = filtrados.length > 0 ? filtrados : fuel;
-            const promCons = base.reduce((a, b) => a + (parseFloat(b.consumo) || 0), 0) / base.length;
+            const consValidos = base.map(b => parseFloat(b.consumo) || 0).filter(c => c > 0);
+            const promCons = consValidos.length > 0 ? (consValidos.reduce((a, b) => a + b, 0) / consValidos.length) : 0;
             const rendValidos = base.map(b => parseFloat(b.rend) || 0).filter(r => r > 0);
             const promRend = rendValidos.length > 0 ? (rendValidos.reduce((a, b) => a + b, 0) / rendValidos.length) : 0;
 
@@ -1917,8 +1927,13 @@
 
         function renderizarCombustible() {
             const opF = norm(document.getElementById('filt_f_op') ? document.getElementById('filt_f_op').value : '');
+            const mesF = document.getElementById('filt_f_mes') ? document.getElementById('filt_f_mes').value : '';
             const ord = document.getElementById('ord_fuel') ? document.getElementById('ord_fuel').value : 'fecha_desc';
-            const fuel = getFuel().filter(f => !opF || norm(f.operador).includes(opF));
+            const fuel = getFuel().filter(f => {
+                const mOp = !opF || norm(f.operador).includes(opF);
+                const mMes = !mesF || extraerMes(f.fecha) === mesF;
+                return mOp && mMes;
+            });
             const tbody = document.querySelector('#tabla-combustible tbody');
             tbody.innerHTML = '';
 
@@ -1932,7 +1947,7 @@
             });
 
             if (fuel.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;" class="muted">Sin registros de combustible.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;" class="muted">Sin registros de combustible para el filtro seleccionado.</td></tr>';
                 actualizarContadorSeleccion('fuel');
                 return;
             }
@@ -2462,6 +2477,7 @@
 
                         if (esHojaCombustible) {
                             const rowsF = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { raw: true });
+                            let ultimoOpFuel = '';
                             rowsF.forEach((r, idx) => {
                                 const fechaRaw = obtenerCampoFlexible(r, ['fecha', 'dia', 'date']);
                                 const opRaw = obtenerCampoFlexible(r, ['operador', 'chofer', 'conductor', 'nombre']);
@@ -2475,21 +2491,28 @@
                                 const t2_f = parseFloat(obtenerCampoFlexible(r, ['t2_final', 't2 final', 'tanque2 final'])) || 0;
                                 let consumo = parseFloat(obtenerCampoFlexible(r, ['consumo', 'consumo (l)', 'litros consumidos', 'diesel']));
 
-                                if (isNaN(consumo) || consumo === 0) {
+                                if (isNaN(consumo)) {
                                     const calc = (t1_i + t2_i + l_cargados) - (t1_f + t2_f);
                                     consumo = calc > 0 ? calc : 0;
                                 }
+                                if (consumo < 0) consumo = 0;
+
                                 let rend = parseFloat(obtenerCampoFlexible(r, ['rendimiento', 'rend', 'km/l']));
-                                if (isNaN(rend) || rend === 0) {
+                                if (isNaN(rend) || rend <= 0) {
                                     rend = km > 0 && consumo > 0 ? (km / consumo) : 0;
                                 }
 
+                                const opTexto = String(opRaw || '').trim();
+                                if (opTexto) ultimoOpFuel = opTexto;
+                                const operador = resolverNombreOperador(opTexto || ultimoOpFuel || sheetName, ops, true);
+
+                                if (!fechaRaw && !opTexto && km === 0 && consumo === 0 && l_cargados === 0 && t1_i === 0 && t2_i === 0) return;
+
                                 const fecha = parsearFechaFlexible(fechaRaw, false);
-                                const operador = resolverNombreOperador(opRaw || sheetName, ops, true);
                                 const origen = String(oriRaw || '').trim();
                                 const destino = String(destRaw || '').trim();
 
-                                if (operador && (km > 0 || consumo > 0)) {
+                                if (operador) {
                                     fuel.push({
                                         id: `FL_IMP_${ahora}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
                                         fecha,

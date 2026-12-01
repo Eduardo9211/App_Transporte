@@ -1,4 +1,4 @@
-const CACHE_NAME = 'transporte-v39';
+const CACHE_NAME = 'transporte-v40';
 const ASSETS = [
     './',
     './index.html',
