@@ -6,7 +6,6 @@
     <title>Control de Transporte — Estimación y Viajes IAVE</title>
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#1e3c72">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -72,6 +71,22 @@
         .pos { color: #1e8449; font-weight: bold; }
         .neg { color: #c0392b; font-weight: bold; }
         .muted { color: #666; font-size: 12px; }
+
+        @media print {
+            @page { size: landscape; margin: 8mm; }
+            body { background: #fff !important; padding: 0 !important; margin: 0 !important; font-size: 10.5px; color: #000; }
+            .sync-bar, .tabs, .bulk-bar, .no-print, button, input[type="checkbox"] { display: none !important; }
+            .tab-content { display: none !important; }
+            .tab-content.print-target { display: block !important; }
+            .tab-content.print-target > .card:not(.print-area) { display: none !important; }
+            .print-area { display: block !important; box-shadow: none !important; border: none !important; padding: 0 !important; margin: 0 !important; }
+            .print-area div[style*="overflow-x"] { overflow: visible !important; }
+            table { width: 100% !important; border-collapse: collapse !important; font-size: 10px !important; }
+            th, td { padding: 5px !important; border: 1px solid #444 !important; }
+            th { background: #1e3c72 !important; color: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .mov-chip a { display: none !important; }
+            tr, .chart-box, .kpi { break-inside: avoid; page-break-inside: avoid; }
+        }
     </style>
 </head>
 <body>
@@ -262,12 +277,12 @@
             </div>
         </div>
 
-        <div class="card" id="area-pdf-viajes">
+        <div class="card print-area" id="area-pdf-viajes">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                 <h2 style="margin:0;">📋 Historial de Viajes Registrados</h2>
-                <button type="button" class="btn-sm btn-green" onclick="exportarPDFViajes()">📄 Descargar PDF</button>
+                <button type="button" class="btn-sm btn-green no-print" onclick="exportarPDFViajes()">📄 Descargar / Imprimir PDF</button>
             </div>
-            <div class="grid" style="margin-top:8px;">
+            <div class="grid no-print" style="margin-top:8px;">
                 <div>
                     <label>Filtrar por Operador</label>
                     <input type="text" id="filt_via_op" list="lista-operadores" placeholder="Todos" oninput="renderizarViajes()">
@@ -293,7 +308,7 @@
                 </div>
             </div>
 
-            <div class="bulk-bar">
+            <div class="bulk-bar no-print">
                 <div class="bulk-left">
                     <input type="checkbox" id="sel_todos_viajes" onchange="toggleSeleccionMasiva('viajes', this.checked)">
                     <label for="sel_todos_viajes" style="margin:0; cursor:pointer;">Seleccionar todos</label>
@@ -373,12 +388,12 @@
             </form>
         </div>
 
-        <div class="card" id="area-pdf-combustible">
+        <div class="card print-area" id="area-pdf-combustible">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                 <h3 style="margin:0;">3. Historial de Combustible</h3>
-                <button type="button" class="btn-sm btn-green" onclick="exportarPDFCombustible()">📄 Descargar PDF</button>
+                <button type="button" class="btn-sm btn-green no-print" onclick="exportarPDFCombustible()">📄 Descargar / Imprimir PDF</button>
             </div>
-            <div class="grid" style="margin-top:8px;">
+            <div class="grid no-print" style="margin-top:8px;">
                 <div>
                     <label>Filtrar por Operador</label>
                     <input type="text" id="filt_f_op" list="lista-operadores" placeholder="Todos" oninput="renderizarCombustible()">
@@ -400,7 +415,7 @@
                 </div>
             </div>
 
-            <div class="bulk-bar">
+            <div class="bulk-bar no-print">
                 <div class="bulk-left">
                     <input type="checkbox" id="sel_todos_fuel" onchange="toggleSeleccionMasiva('fuel', this.checked)">
                     <label for="sel_todos_fuel" style="margin:0; cursor:pointer;">Seleccionar todos</label>
@@ -466,12 +481,12 @@
             <button type="button" id="btn_guardar_gasto" class="btn-green" onclick="guardarGasto()">💾 Guardar Gasto</button>
         </div>
 
-        <div class="card" id="area-pdf-gastos">
+        <div class="card print-area" id="area-pdf-gastos">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                 <h2 style="margin:0;">📋 2. Historial de Gastos (<span id="total_gastos_filtro">$0.00</span>)</h2>
-                <button type="button" class="btn-sm btn-green" onclick="exportarPDFGastos()">📄 Descargar PDF</button>
+                <button type="button" class="btn-sm btn-green no-print" onclick="exportarPDFGastos()">📄 Descargar / Imprimir PDF</button>
             </div>
-            <div class="grid" style="margin-top:8px;">
+            <div class="grid no-print" style="margin-top:8px;">
                 <div>
                     <label>Filtrar por Operador</label>
                     <input type="text" id="filt_g_op" list="lista-operadores" placeholder="Todos" oninput="renderizarGastos()">
@@ -497,7 +512,7 @@
                 </div>
             </div>
 
-            <div class="bulk-bar">
+            <div class="bulk-bar no-print">
                 <div class="bulk-left">
                     <input type="checkbox" id="sel_todos_gastos" onchange="toggleSeleccionMasiva('gastos', this.checked)">
                     <label for="sel_todos_gastos" style="margin:0; cursor:pointer;">Seleccionar todos</label>
@@ -527,10 +542,10 @@
 
     <!-- PESTAÑA 4: DASHBOARD CON FILTRO Y PDF POR MES -->
     <div id="tab-dashboard" class="tab-content">
-        <div class="card">
+        <div class="card no-print">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                 <h2 style="margin:0;">📊 Dashboard: Casetas, Combustible y Gastos</h2>
-                <button type="button" class="btn-sm btn-green" onclick="exportarPDFDashboard()">📄 Descargar PDF del Filtro</button>
+                <button type="button" class="btn-sm btn-green" onclick="exportarPDFDashboard()">📄 Descargar / Imprimir PDF</button>
             </div>
             <p class="muted">Filtra por <b>mes</b> y/o <b>operador</b> para revisar el resumen, las gráficas y descargar el PDF correspondiente.</p>
             <div class="grid" style="margin-top:8px;">
@@ -547,7 +562,7 @@
             </div>
         </div>
 
-        <div class="card" id="area-pdf-dashboard">
+        <div class="card print-area" id="area-pdf-dashboard">
             <h3>Resumen General (<span id="dash_titulo_filtro">Todos los meses · Todos los operadores</span>)</h3>
             <div class="kpi-grid">
                 <div class="kpi">
@@ -1050,6 +1065,16 @@
             actualizarEstadoSync(navigator.onLine ? 'ok' : 'off', navigator.onLine ? 'Conectado · Listo para sincronizar' : 'Sin internet · Modo local activo');
             setTimeout(() => sincronizarNube(false), 1200);
         });
+
+        function imprimirSeccion(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('print-target'));
+            const tab = document.getElementById(tabId);
+            if (tab) tab.classList.add('print-target');
+            window.print();
+            setTimeout(() => {
+                if (tab) tab.classList.remove('print-target');
+            }, 500);
+        }
 
         function cambiarPestaña(evt, tabId) {
             document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
@@ -1643,7 +1668,7 @@
                     <td class="neg">-${money(gas)}</td>
                     <td>
                         <div style="max-width:260px;">${movsHtml}</div>
-                        <div style="margin-top:4px;">
+                        <div class="no-print" style="margin-top:4px;">
                             <button type="button" class="btn-sm btn-amber" onclick="editarViaje('${v.id}')">✏️ Editar</button>
                             <button type="button" class="btn-sm btn-red" onclick="eliminarViaje('${v.id}')">🗑️</button>
                         </div>
@@ -1654,12 +1679,7 @@
         }
 
         function exportarPDFViajes() {
-            const elem = document.getElementById('area-pdf-viajes');
-            html2pdf().set({
-                margin: 8,
-                filename: 'Viajes_IAVE_Historial.pdf',
-                jsPDF: { orientation: 'landscape', format: 'letter' }
-            }).from(elem).save();
+            imprimirSeccion('tab-viajes');
         }
 
         // OPERADORES
@@ -1970,12 +1990,7 @@
         }
 
         function exportarPDFCombustible() {
-            const elem = document.getElementById('area-pdf-combustible');
-            html2pdf().set({
-                margin: 8,
-                filename: 'Historial_Combustible.pdf',
-                jsPDF: { orientation: 'landscape', format: 'letter' }
-            }).from(elem).save();
+            imprimirSeccion('tab-combustible');
         }
 
         // GASTOS LIBRES (TIPO / CATEGORÍA LIBRE + ORDEN AUTOMÁTICO)
@@ -2120,12 +2135,7 @@
         }
 
         function exportarPDFGastos() {
-            const elem = document.getElementById('area-pdf-gastos');
-            html2pdf().set({
-                margin: 8,
-                filename: 'Historial_Gastos.pdf',
-                jsPDF: { orientation: 'landscape', format: 'letter' }
-            }).from(elem).save();
+            imprimirSeccion('tab-gastos');
         }
 
         // DASHBOARD CON FILTRO POR MES Y OPERADOR (3 GRÁFICAS)
@@ -2215,7 +2225,7 @@
                             labels: opsCas.length ? opsCas : ['Sin datos'],
                             datasets: [{ label: 'Casetas ($)', data: valCas.length ? valCas : [0], backgroundColor: '#1e3c72' }]
                         },
-                        options: { responsive: true, plugins: { legend: { display: false } } }
+                        options: { responsive: true, animation: false, plugins: { legend: { display: false } } }
                     });
                 }
 
@@ -2230,7 +2240,7 @@
                             labels: opsFuel.length ? opsFuel : ['Sin datos'],
                             datasets: [{ label: 'Litros (L)', data: valFuel.length ? valFuel : [0], backgroundColor: '#d68910' }]
                         },
-                        options: { responsive: true, plugins: { legend: { display: false } } }
+                        options: { responsive: true, animation: false, plugins: { legend: { display: false } } }
                     });
                 }
 
@@ -2245,22 +2255,14 @@
                             labels: opsGas.length ? opsGas : ['Sin datos'],
                             datasets: [{ label: 'Gastos ($)', data: valGas.length ? valGas : [0], backgroundColor: '#16a085' }]
                         },
-                        options: { responsive: true, plugins: { legend: { display: false } } }
+                        options: { responsive: true, animation: false, plugins: { legend: { display: false } } }
                     });
                 }
             }
         }
 
         function exportarPDFDashboard() {
-            const mesSel = document.getElementById('dash_mes') ? document.getElementById('dash_mes').value : 'TODOS';
-            const opInput = document.getElementById('dash_op') ? document.getElementById('dash_op').value.trim() : '';
-            const sufijo = [mesSel !== 'TODOS' ? mesSel : 'TodosMeses', opInput || 'TodosOps'].join('_').replace(/\s+/g, '_');
-            const elem = document.getElementById('area-pdf-dashboard');
-            html2pdf().set({
-                margin: 8,
-                filename: `Dashboard_${sufijo}.pdf`,
-                jsPDF: { orientation: 'landscape', format: 'letter' }
-            }).from(elem).save();
+            imprimirSeccion('tab-dashboard');
         }
 
         function descargarPlantillaExcel() {
